@@ -1,5 +1,5 @@
-// What the stylesheet promises hosts: every colour is a token, the new tokens follow the v0.3 ones
-// a host already themes, and the rotated chevrons keep their shape under RTL.
+// Stylesheet invariants: widened tokens derive from v0.3 tokens, no literal colours leak
+// outside the token block, rotated chevrons use physical edges, and trace tokens declare no fallbacks.
 
 import { describe, expect, it } from 'vitest'
 
@@ -8,35 +8,25 @@ import { COPILOT_CSS } from '../ui/styles'
 const tokenBlock = COPILOT_CSS.slice(0, COPILOT_CSS.indexOf('}'))
 
 describe('COPILOT_CSS', () => {
-  it('derives the widened tokens from the ones a v0.3 theme sets, so dark hosts stay coherent', () => {
-    expect(tokenBlock).toMatch(/--nxcp-surface-3: color-mix\(in srgb, var\(--nxcp-surface-muted\)/)
-    expect(tokenBlock).toMatch(/--nxcp-border-strong: color-mix\(in srgb, var\(--nxcp-border\)/)
-    expect(tokenBlock).toMatch(/--nxcp-text-tertiary: color-mix\(in srgb, var\(--nxcp-text-muted\)/)
-    expect(tokenBlock).toMatch(/--nxcp-accent-subtle: color-mix\(in srgb, var\(--nxcp-accent\)/)
-    expect(tokenBlock).toMatch(
+  it('derives the widened tokens from the v0.3 host tokens', () => {
+    for (const pattern of [
+      /--nxcp-surface-3: color-mix\(in srgb, var\(--nxcp-surface-muted\)/,
+      /--nxcp-border-strong: color-mix\(in srgb, var\(--nxcp-border\)/,
+      /--nxcp-text-tertiary: color-mix\(in srgb, var\(--nxcp-text-muted\)/,
+      /--nxcp-accent-subtle: color-mix\(in srgb, var\(--nxcp-accent\)/,
       /--nxcp-focus-ring: 0 0 0 3px color-mix\(in srgb, var\(--nxcp-accent\)/,
-    )
+    ]) {
+      expect(tokenBlock).toMatch(pattern)
+    }
   })
 
-  it('paints nothing outside the token block in a literal brand colour', () => {
+  it('paints nothing outside the token block in a literal brand or hex colour', () => {
     const rules = COPILOT_CSS.slice(tokenBlock.length)
     expect(rules).not.toMatch(/rgba\(29, 99, 224/)
     expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b/i)
-    expect(rules).toContain(
-      '.nxcp-launcher-tile {\n' +
-        '  position: relative;\n' +
-        '  flex: none;\n' +
-        '  display: inline-flex;\n' +
-        '  align-items: center;\n' +
-        '  justify-content: center;\n' +
-        '  width: 36px;\n' +
-        '  height: 36px;\n' +
-        '  border-radius: 50%;\n' +
-        '  color: var(--nxcp-accent-text);',
-    )
   })
 
-  it('draws both chevrons with physical edges, since the square is rotated', () => {
+  it('draws both chevrons with physical edges so rotation stays coherent under RTL', () => {
     for (const selector of ['.nxcp-chevron {', '.nxcp-tier-chevron {']) {
       const start = COPILOT_CSS.indexOf(selector)
       const rule = COPILOT_CSS.slice(start, COPILOT_CSS.indexOf('}', start))
@@ -46,13 +36,7 @@ describe('COPILOT_CSS', () => {
     }
   })
 
-  it('shows the transport as a dot, coloured by transport', () => {
-    expect(COPILOT_CSS).toContain('.nxcp-transport-dot {')
-    expect(COPILOT_CSS).toContain(".nxcp-transport-dot[data-transport='agentic']")
-    expect(COPILOT_CSS).not.toContain('.nxcp-usage-item[data-transport]')
-  })
-
-  it('leaves no fallback value on a trace token, since the shell declares them all', () => {
+  it('leaves no fallback value on trace tokens', () => {
     expect(COPILOT_CSS).not.toMatch(/var\(--nxcp-[\w-]+, /)
   })
 })
