@@ -3,110 +3,75 @@ import { describe, expect, it } from 'vitest'
 
 import { Markdown, parseBlocks } from '../components/markdown'
 
-function html(text: string): string {
-  const { container } = render(<Markdown text={text} />)
+function html(text: string, streaming = false): string {
+  const { container } = render(<Markdown text={text} streaming={streaming} />)
   return container.innerHTML
 }
 
 describe('parseBlocks', () => {
-  it('splits headings, paragraphs and lists', () => {
-    const blocks = parseBlocks('# Title\n\nSome text\n\n- one\n- two')
-    expect(blocks.map((block) => block.kind)).toEqual(['heading', 'paragraph', 'list'])
-  })
-
-  it('keeps an unterminated fence as a code block so streaming code stays readable', () => {
-    const blocks = parseBlocks('```sql\nSELECT 1')
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]).toMatchObject({ kind: 'code', closed: false, lines: ['SELECT 1'] })
-  })
-
-  it('marks a closed fence as closed', () => {
-    const blocks = parseBlocks('```\nx\n```')
-    expect(blocks[0]).toMatchObject({ kind: 'code', closed: true })
-  })
-
-  it('distinguishes ordered from unordered lists', () => {
-    expect(parseBlocks('1. a\n2. b')[0]).toMatchObject({ kind: 'list', ordered: true })
-    expect(parseBlocks('- a')[0]).toMatchObject({ kind: 'list', ordered: false })
-  })
-
-  it('reads a blockquote and a horizontal rule', () => {
-    expect(parseBlocks('> quoted')[0]).toMatchObject({ kind: 'quote' })
-    expect(parseBlocks('---')[0]).toMatchObject({ kind: 'rule' })
-  })
-
-  it('produces nothing for empty input', () => {
+  it('splits headings, paragraphs, lists, quotes, rules and fences', () => {
+    const blocks = parseBlocks('# Title\n\nSome text\n\n- one\n- two\n\n> quoted\n\n---')
+    expect(blocks.map((block) => block.kind)).toEqual([
+      'heading',
+      'paragraph',
+      'list',
+      'quote',
+      'rule',
+    ])
     expect(parseBlocks('')).toEqual([])
+  })
+
+  it.each([
+    ['```sql\nSELECT 1', { kind: 'code', closed: false, language: 'sql', lines: ['SELECT 1'] }],
+    ['```\nx\n```', { kind: 'code', closed: true, lines: ['x'] }],
+    ['1. a\n2. b', { kind: 'list', ordered: true, items: ['a', 'b'] }],
+    ['- a', { kind: 'list', ordered: false, items: ['a'] }],
+  ])('parses %j', (input, expected) => {
+    expect(parseBlocks(input)[0]).toMatchObject(expected)
   })
 })
 
 describe('Markdown', () => {
-  it('renders emphasis, strong and inline code', () => {
-    const output = html('a **bold** and *italic* and `code`')
+  it('renders inline formatting, soft line breaks and block elements', () => {
+    const output = html(
+      '## Second\n\na **bold**, *italic*, `code`\nline two\n\n1. first\n2. second\n\n> note\n\n---\n\n```sql\nSELECT 1\n```',
+    )
+    expect(output).toContain('<h2>Second</h2>')
     expect(output).toContain('<strong>bold</strong>')
     expect(output).toContain('<em>italic</em>')
     expect(output).toContain('<code>code</code>')
-  })
-
-  it('leaves an unterminated bold marker as literal text mid-stream', () => {
-    render(<Markdown text='progress **half' />)
-    expect(screen.getByText(/progress \*\*half/)).toBeTruthy()
-    expect(document.querySelector('strong')).toBeNull()
-  })
-
-  it('leaves an unterminated backtick literal', () => {
-    render(<Markdown text='run `npm' />)
-    expect(document.querySelector('code')).toBeNull()
-  })
-
-  it('renders a safe link and opens it in a new tab', () => {
-    render(<Markdown text='see [docs](https://example.com/x)' />)
-    const link = screen.getByRole('link', { name: 'docs' })
-    expect(link.getAttribute('href')).toBe('https://example.com/x')
-    expect(link.getAttribute('rel')).toContain('noopener')
-  })
-
-  it('renders a relative link, which is how the assistant deep-links into the host app', () => {
-    render(<Markdown text='[work order](/work-orders/12)' />)
-    expect(screen.getByRole('link', { name: 'work order' }).getAttribute('href')).toBe(
-      '/work-orders/12',
+    expect(output).toContain('<br>')
+    expect(output).toContain('<ol><li>first</li><li>second</li></ol>')
+    expect(output).toContain('<blockquote>note</blockquote>')
+    expect(output).toContain('<hr>')
+    expect(output).toContain(
+      '<pre data-closed="true"><code data-language="sql">SELECT 1</code></pre>',
     )
   })
 
-  it('refuses a javascript: URL and leaves the raw token as text', () => {
-    render(<Markdown text='[bad](javascript:alert(1))' />)
-    expect(document.querySelector('a')).toBeNull()
+  it('keeps unterminated inline markers literal mid-stream and promotes once closed', () => {
+    expect(html('progress **half and `npm')).toBe('<p>progress **half and `npm</p>')
+    expect(html('The answer is **four**')).toContain('<strong>four</strong>')
+  })
+
+  it('draws the streaming caret on empty input and on the trailing block', () => {
+    expect(html('', true)).toContain('nxcp-caret')
+    expect(html('```ts\nconst x = 1', true)).toContain('data-closed="false"')
+    expect(html('```ts\nconst x = 1', true)).toContain('nxcp-caret')
+    expect(html('> quote', true)).toContain('<blockquote>quote<span class="nxcp-caret"')
+    expect(html('---', true)).toContain('<hr><span class="nxcp-caret"')
+  })
+
+  it('renders safe external and relative links while refusing javascript: URLs and raw HTML', () => {
+    render(
+      <Markdown text='[docs](https://example.com/x) [wo](/work-orders/12) [bad](javascript:alert(1)) <img src=x onerror=alert(1)>' />,
+    )
+    const external = screen.getByRole('link', { name: 'docs' })
+    expect(external.getAttribute('href')).toBe('https://example.com/x')
+    expect(external.getAttribute('rel')).toContain('noopener')
+    expect(screen.getByRole('link', { name: 'wo' }).getAttribute('href')).toBe('/work-orders/12')
+    expect(screen.queryByRole('link', { name: 'bad' })).toBeNull()
     expect(screen.getByText(/\[bad\]/)).toBeTruthy()
-  })
-
-  it('escapes HTML in model output rather than rendering it', () => {
-    const output = html('<img src=x onerror=alert(1)>')
-    expect(output).toContain('&lt;img')
     expect(document.querySelector('img')).toBeNull()
-  })
-
-  it('renders headings at the requested level', () => {
-    render(<Markdown text='## Second' />)
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Second')
-  })
-
-  it('renders list items', () => {
-    render(<Markdown text={'- alpha\n- beta'} />)
-    expect(screen.getAllByRole('listitem').map((node) => node.textContent)).toEqual([
-      'alpha',
-      'beta',
-    ])
-  })
-
-  it('keeps a soft line break inside one paragraph', () => {
-    const output = html('line one\nline two')
-    expect(output).toContain('<br>')
-  })
-
-  it('grows monotonically as the stream arrives', () => {
-    const partial = html('The answer is **fo')
-    expect(partial).toContain('The answer is **fo')
-    const complete = html('The answer is **four**')
-    expect(complete).toContain('<strong>four</strong>')
   })
 })
