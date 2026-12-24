@@ -168,8 +168,8 @@ actions bound to the engine, with the optimistic list edit reverted when the bac
 
 ### Scoping a prompt without showing the scope
 
-Neither wire contract has a scope field, `CopilotAskSerializer` reads `prompt`, `thread_id` and
-`max_tokens` and nothing else, so a host that needs the model to see its page context puts that
+Neither wire contract has a scope field, `CopilotAskSerializer` declares `prompt`, `thread_id`,
+`max_tokens`, `model_tier` and `surface` and no scope, so a host that needs the model to see its page context puts that
 context in the prompt text. `transformPrompt` keeps it off the screen:
 
 ```tsx
@@ -268,10 +268,10 @@ introduced lineage the stream never carried.
 consulting the orchestrator, so a perfectly healthy run may never emit one. Nothing blocks on it;
 `RunState.hasPlan` records whether it arrived and the timeline renders from whatever steps exist.
 
-The list is **closed**. ml-engine's decoder accepts these eleven names and drops anything else
+The list is **closed**. The SDK's decoder accepts only these names and drops anything else
 without a word, which is why run-level facts that have no event of their own, `tools`,
 `execution_time`, `result_data`, ride on the terminal `done` or `error` payload instead of on a
-twelfth event name. `CopilotRunSummary` is that payload; `RunState.tools`, `RunState.executionMs`
+new event name. `CopilotRunSummary` is that payload; `RunState.tools`, `RunState.executionMs`
 and `RunState.resultData` are where it lands.
 
 What ml-engine actually puts on the wire is thinner than that: `done` carries `status`, `turn_id`,
@@ -336,7 +336,7 @@ Everything that differs between applications is injected. Everything that does n
 | `renderChart`          | `(chart, ctx) => ReactNode` | Each app has its own themed ECharts wrapper. The SDK passes raw option JSON and never imports ECharts.                                                              |
 | `hasPermission`        | `(codename) => boolean`     | Gates the whole surface. Defaults to checking `ai-assistant-view`.                                                                                                  |
 | `t`                    | `(key, vars?) => string`    | Every visible string goes through it. `COPILOT_STRINGS` lists the keys; `createFallbackTranslate()` is a working default.                                           |
-| `theme`                | `CopilotThemeTokens`        | Applied as CSS custom properties, so the dock restyles without a stylesheet import and without caring that viz-ui is on Tailwind 3 while prism-ui is on Tailwind 4. |
+| `theme`                | `CopilotThemeTokens`        | Applied as CSS custom properties, so the dock restyles without a stylesheet import and without caring that consuming apps are on different Tailwind major versions. |
 | `renderMarkdown`       | optional                    | Override the built-in renderer. Omit it and the SDK uses its own streaming-tolerant one, which keeps `react-markdown` out of the dependency tree.                   |
 | `transformPrompt`      | optional                    | Last chance to change what goes on the wire. The transcript keeps what the user typed, so a host scope hint never appears in the user's own chat bubble.            |
 | `onNavigate`, `logger` | optional                    | Deep links and diagnostics.                                                                                                                                         |
@@ -473,7 +473,7 @@ every lockfile that already resolved it; ship a new version instead.
 
 ### Consumer notes
 
-- Consumers run pnpm 10.28.1, 10.33.4, 11.1.1 and 11.8.0. This package targets the lowest: no
+- Consumers run pnpm 10.28.1 and 11.1.1; this repository uses 11.8.0. This package targets the lowest: no
   lifecycle scripts, no workspace protocol, no runtime dependencies.
 - On pnpm 11 the `pnpm` field in `package.json` is ignored; overrides belong in
   `pnpm-workspace.yaml`. That is where this repo keeps its own.

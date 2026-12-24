@@ -17,7 +17,7 @@ Public (AGPL-3.0) React SDK for the NETIX copilot dock: an HTTP and SSE transpor
 ## Invariants
 
 - INV-1 A change under `src/` ships the matching `dist/` rebuilt with `pnpm build`. Why: hosts consume `dist/` straight from the git tag, and CI ends with `git diff --exit-code -- dist`. Check: the PR touches `src/**` (not only tests) and also `dist/**`.
-- INV-2 Nothing exported from `src/index.ts` is removed or renamed, and no exported prop, adapter field or event type narrows, without a `### Breaking` entry in `CHANGELOG.md` and a minor version bump in `package.json`. Why: viz-ui and cafm-v2-ui pin a tag and upgrade by bumping it; v0.5.0 kept every export and listed DOM and behaviour changes under Breaking. Check: `git diff <base> -- src/index.ts` shows no removed lines without a CHANGELOG entry.
+- INV-2 Nothing exported from `src/index.ts` is removed or renamed, and no exported prop, adapter field or event type narrows, without a `### Breaking` entry in `CHANGELOG.md` and a minor version bump in `package.json`. Why: the consuming apps pin a tag and upgrade by bumping it; v0.5.0 kept every export and listed DOM and behaviour changes under Breaking. Check: `git diff <base> -- src/index.ts` shows no removed lines without a CHANGELOG entry.
 - INV-3 `package.json` `version`, the new `CHANGELOG.md` heading and the README install snippet move together in a release PR; a feature or fix PR adds its notes under `## [Unreleased]`. Why: hosts read the changelog to plan a tag bump. Check: `rg -n '"version"' package.json` against `rg -n "^## \[" CHANGELOG.md | head -3`.
 - INV-4 No `dependencies` block in `package.json`; React and React DOM stay peers, everything else is a devDependency. No lifecycle scripts (`prepare`, `postinstall`). Why: consumers run several pnpm versions and install from git with no build step; `CONTRIBUTING.md` forbids runtime dependencies. Check: `rg -n '"dependencies"|"prepare"|"postinstall"' package.json` is empty.
 - INV-5 Every request goes through `buildHeaders` in `src/transport/http.ts` (or `request()`), so the bearer from `getAuthToken` and the host `headers` are attached. No `EventSource`, and no token placed in a URL or query string. Why: the gateway authenticates only the `Authorization` header, with no cookie fallback. Check: `rg -n "fetch\(|EventSource" src -g '!__tests__'` adds no call that skips `buildHeaders`.
@@ -40,7 +40,7 @@ Public (AGPL-3.0) React SDK for the NETIX copilot dock: an HTTP and SSE transpor
 
 ## Cross-repo contracts
 
-- Consumers are viz-ui and cafm-v2-ui, each pinning `github:NETIX-AI-OSS/netix-copilot#vX.Y.Z` in its `package.json`. A release tag must be lightweight (`git tag vX.Y.Z`, never `-a` or `-s`) and never moved: pnpm pins the tag's SHA, and an annotated tag breaks every re-resolve with `ERR_PNPM_GIT_CHECKOUT_FAILED`.
+- Consumers are host applications, each pinning `github:NETIX-AI-OSS/netix-copilot#vX.Y.Z` in its `package.json`. A release tag must be lightweight (`git tag vX.Y.Z`, never `-a` or `-s`) and never moved: pnpm pins the tag's SHA, and an annotated tag breaks every re-resolve with `ERR_PNPM_GIT_CHECKOUT_FAILED`.
 - Routes and the event vocabulary mirror ml-engine's copilot API: the endpoint templates in `src/transport/sse-transport.ts` and `src/transport/agentic-transport.ts`, and `COPILOT_EVENT_NAMES` in `src/types.ts`. Changing a path, body key (`prompt`, `thread_id`) or event name needs the ml-engine side first. The two spellings `copilot-turn` and `copilot/turn` are both correct.
 - The default permission codename `ai-assistant-view` (`DEFAULT_COPILOT_PERMISSION`) and `copilot-action-execute` come from user-management.
 - The SSE create body is `prompt`, `thread_id`, `model_tier`, `surface` only. ml-engine's serializer declares no scope field, so a scope key added there is dropped yet still changes the idempotency fingerprint; page context reaches the model through `transformPrompt`. The agentic transport reads `organization_id` and `user_id` from the `buildScope` output, so renaming those keys breaks it.
@@ -59,5 +59,4 @@ Public (AGPL-3.0) React SDK for the NETIX copilot dock: an HTTP and SSE transpor
 - `ModelTierSelector`, `UsageFooter`, `PlanTimeline` and `RunBadges` still exported but unused internally: kept for backward compatibility.
 - `listThreads` and `fetchThread` returning empty on a missing route instead of throwing.
 - `target: es2020` in `tsconfig.json` (differs from envoy-ts-auth on purpose; see its comment).
-- `.github/pull_request_template.md` still says `yarn`; the repo uses pnpm.
 - `localStorage` access wrapped in try/catch in `src/components/dock.tsx`: persistence is optional.
