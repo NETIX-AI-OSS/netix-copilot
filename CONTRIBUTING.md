@@ -15,7 +15,7 @@ pnpm test
 - `pnpm lint`, `pnpm format:check`, `pnpm test` and `pnpm build` must all pass.
 - Rebuild and commit `dist/`. It is checked into the repository so `github:` consumers need no
   build step, and CI fails when the committed output is stale.
-- Add tests. Both consuming applications count SDK code toward their own coverage gates, so weak
+- Add tests. Consuming applications count SDK code toward their own coverage gates, so weak
   tests here become CI failures in every host repository.
 - Single-line comments only. Longer rationale belongs in the commit message or the pull request
   body.

@@ -10,8 +10,8 @@
 
 <!-- How was this tested? Include steps or a checklist. -->
 
-- [ ] `yarn build` passes
-- [ ] `yarn test` passes
+- [ ] `pnpm build` passes
+- [ ] `pnpm test` passes
 - [ ] Docs updated if behavior or API changed
 
 ## Related issues
