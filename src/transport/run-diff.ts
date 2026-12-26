@@ -103,13 +103,6 @@ export function isTerminalStatus(status: number | undefined): boolean {
   )
 }
 
-function commonPrefixLength(a: string, b: string): number {
-  const limit = Math.min(a.length, b.length)
-  let index = 0
-  while (index < limit && a.charCodeAt(index) === b.charCodeAt(index)) index += 1
-  return index
-}
-
 function usageSignature(usage: Record<string, unknown> | null | undefined): string {
   if (!usage) return ''
   return JSON.stringify(usage)
@@ -173,11 +166,10 @@ export function diffRunSnapshot(
   const text = typeof snapshot.response_text === 'string' ? snapshot.response_text : ''
   // The snapshot carries the whole answer every time, so only what is new goes out.
   if (text.length > cursor.textLength) {
-    const seen = text.slice(0, cursor.textLength)
-    const from =
-      seen === text.slice(0, seen.length) ? cursor.textLength : commonPrefixLength(seen, text)
+    const added = text.slice(cursor.textLength)
+    // Advanced before emitting, because the event id encodes the cursor a resume starts from.
     cursor.textLength = text.length
-    emit({ type: 'message_delta', text: text.slice(from) })
+    emit({ type: 'message_delta', text: added })
   }
 
   if (
@@ -197,7 +189,7 @@ export function diffRunSnapshot(
     emit({ type: 'usage', usage: mapUsage(snapshot.usage) })
   }
 
-  // The run summary rides on the terminal event, because the decoder would drop a twelfth event name.
+  // The run summary rides on the terminal event, because the decoder drops event names it does not know.
   const summary = readRunSummary(snapshot)
   if (snapshot.status === AGENTIC_STATUS.COMPLETED) emit({ type: 'done', turnId, ...summary })
   else if (snapshot.status === AGENTIC_STATUS.ERRORED) {

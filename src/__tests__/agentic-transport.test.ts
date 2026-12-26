@@ -246,6 +246,8 @@ describe('AgenticTransport.consumeRun and cursors', () => {
         .filter((e) => e.event.type === 'message_delta')
         .map((e) => (e.event.type === 'message_delta' ? e.event.text : '')),
     ).toEqual([' world'])
+    const delta = events.find((e) => e.event.type === 'message_delta')
+    expect(decodeCursor(delta?.id).textLength).toBe('Hello world'.length)
     expect(events.some((e) => e.event.type === 'run_started')).toBe(false)
   })
 
