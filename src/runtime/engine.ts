@@ -83,8 +83,6 @@ export interface CopilotEngineOptions {
   onlineSource?: OnlineSource
   logger?: CopilotLogger
   now?: () => number
-  setTimeoutImpl?: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>
-  clearTimeoutImpl?: (handle: ReturnType<typeof setTimeout>) => void
   conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
   slowRunThresholdMs?: number
   onLifecycleEvent?: (event: CopilotLifecycleEvent) => void
@@ -116,8 +114,6 @@ export class CopilotEngine {
   private readonly options: CopilotEngineOptions
   private readonly listeners = new Set<() => void>()
   private readonly now: () => number
-  private readonly schedule: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>
-  private readonly unschedule: (handle: ReturnType<typeof setTimeout>) => void
 
   private snapshot: CopilotEngineState
   private controller: AbortController | undefined
@@ -129,7 +125,6 @@ export class CopilotEngine {
   private threadSeq = 0
   // Where the server said to read the active run. Kept so a resume tails the URL it handed back.
   private activeStreamUrl: string | undefined
-  private activePollUrl: string | undefined
   private activeRestoredState: RunState | undefined
   private activeSlowHandle: ReturnType<typeof setTimeout> | undefined
   private readonly liveTurnIds = new Set<string>()
@@ -139,8 +134,6 @@ export class CopilotEngine {
   constructor(options: CopilotEngineOptions) {
     this.options = options
     this.now = options.now ?? (() => Date.now())
-    this.schedule = options.setTimeoutImpl ?? ((handler, ms) => setTimeout(handler, ms))
-    this.unschedule = options.clearTimeoutImpl ?? ((handle) => clearTimeout(handle))
     const onlineSource = options.onlineSource ?? browserOnlineSource()
     this.snapshot = {
       turns: [],
@@ -170,7 +163,7 @@ export class CopilotEngine {
   retain(): void {
     this.refCount += 1
     if (this.teardownHandle !== undefined) {
-      this.unschedule(this.teardownHandle)
+      clearTimeout(this.teardownHandle)
       this.teardownHandle = undefined
     }
   }
@@ -179,7 +172,7 @@ export class CopilotEngine {
     this.refCount = Math.max(0, this.refCount - 1)
     if (this.refCount > 0 || this.teardownHandle !== undefined) return
     const grace = this.options.teardownGraceMs ?? DEFAULT_TEARDOWN_GRACE_MS
-    this.teardownHandle = this.schedule(() => {
+    this.teardownHandle = setTimeout(() => {
       this.teardownHandle = undefined
       if (this.refCount === 0) {
         this.stopTrackingActiveRun()
@@ -277,10 +270,9 @@ export class CopilotEngine {
     this.patchActiveRun({ turnId: created.turnId })
     this.liveTurnIds.add(created.turnId)
     this.activeStreamUrl = created.streamUrl
-    this.activePollUrl = created.pollUrl
     this.activeRestoredState = undefined
     this.startSlowTimer(created.turnId, token)
-    void this.consume(created.turnId, undefined, created.streamUrl, created.pollUrl, token)
+    void this.consume(created.turnId, undefined, created.streamUrl, token)
     if (cancellationRequested || this.activeRun?.cancellation?.status === 'requested') {
       void this.requestCancellation(created.turnId, token)
     }
@@ -376,14 +368,7 @@ export class CopilotEngine {
       if (restored !== undefined && isRunActive(restored) && restored.turnId !== undefined) {
         this.activeRestoredState = restored
         if (this.snapshot.online) {
-          void this.consume(
-            restored.turnId,
-            restored.lastEventId,
-            undefined,
-            undefined,
-            token,
-            restored,
-          )
+          void this.consume(restored.turnId, restored.lastEventId, undefined, token, restored)
         } else {
           this.patchActiveRun({ status: 'paused', offline: true })
         }
@@ -459,7 +444,7 @@ export class CopilotEngine {
     if (this.disposed) return
     this.disposed = true
     if (this.teardownHandle !== undefined) {
-      this.unschedule(this.teardownHandle)
+      clearTimeout(this.teardownHandle)
       this.teardownHandle = undefined
     }
     this.stopTrackingActiveRun()
@@ -474,7 +459,6 @@ export class CopilotEngine {
     turnId: string,
     lastEventId: string | undefined,
     streamUrl?: string,
-    pollUrl?: string,
     threadToken = this.threadSeq,
     restoredState?: RunState,
   ): Promise<void> {
@@ -498,10 +482,9 @@ export class CopilotEngine {
               this.pushEnveloped(enveloped)
             }
           },
-          ...(cursor === undefined ? {} : { lastEventId: cursor }),
-          ...(streamUrl === undefined ? {} : { streamUrl }),
-          ...(pollUrl === undefined ? {} : { pollUrl }),
-          ...(restoredState === undefined ? {} : { restoredState }),
+          lastEventId: cursor,
+          streamUrl,
+          restoredState,
           onTransportChange: (name) => {
             if (threadToken === this.threadSeq && this.snapshot.transport !== name) {
               this.update({ transport: name })
@@ -549,7 +532,6 @@ export class CopilotEngine {
         run.turnId,
         run.lastEventId,
         this.activeStreamUrl,
-        this.activePollUrl,
         this.threadSeq,
         this.activeRestoredState,
       )
@@ -563,13 +545,12 @@ export class CopilotEngine {
 
   private forgetRunUrls(): void {
     this.activeStreamUrl = undefined
-    this.activePollUrl = undefined
     this.activeRestoredState = undefined
   }
 
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
-      this.schedule(() => resolve(), ms)
+      setTimeout(() => resolve(), ms)
     })
   }
 
@@ -650,7 +631,7 @@ export class CopilotEngine {
     this.clearSlowTimer()
     const threshold = this.options.slowRunThresholdMs ?? DEFAULT_SLOW_RUN_THRESHOLD_MS
     if (threshold <= 0) return
-    this.activeSlowHandle = this.schedule(() => {
+    this.activeSlowHandle = setTimeout(() => {
       this.activeSlowHandle = undefined
       const run = this.activeRun
       const threadId = this.snapshot.threadId
@@ -677,7 +658,7 @@ export class CopilotEngine {
 
   private clearSlowTimer(): void {
     if (this.activeSlowHandle === undefined) return
-    this.unschedule(this.activeSlowHandle)
+    clearTimeout(this.activeSlowHandle)
     this.activeSlowHandle = undefined
   }
 

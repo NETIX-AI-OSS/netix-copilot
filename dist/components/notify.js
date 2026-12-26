@@ -4,7 +4,6 @@
 // shows it.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.notificationStore = void 0;
-exports.setFallbackNotify = setFallbackNotify;
 exports.useNotify = useNotify;
 const react_1 = require("react");
 const context_1 = require("../adapters/context");
@@ -45,11 +44,7 @@ exports.notificationStore = {
             emit(undefined);
     },
 };
-let fallbackNotify = exports.notificationStore.show;
-function setFallbackNotify(notify) {
-    fallbackNotify = notify;
-}
 function useNotify() {
     const { notify } = (0, context_1.useCopilotAdapters)();
-    return (0, react_1.useCallback)((notification) => (notify ?? fallbackNotify)(notification), [notify]);
+    return (0, react_1.useCallback)((notification) => (notify ?? exports.notificationStore.show)(notification), [notify]);
 }

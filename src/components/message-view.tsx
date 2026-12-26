@@ -30,7 +30,7 @@ export function MessageView({
   showBadges = true,
   showResultData = true,
 }: MessageViewProps): ReactNode {
-  const { t, renderChart, renderMarkdown } = useCopilotAdapters()
+  const { t, renderChart, renderMarkdown, onNavigate } = useCopilotAdapters()
   const { threadReadOnly } = useCopilotState()
   const { run } = turn
   const streaming = isRunActive(run)
@@ -76,7 +76,7 @@ export function MessageView({
                 {streaming ? <span className='nxcp-caret' aria-hidden='true' /> : null}
               </>
             ) : (
-              <Markdown text={run.text} streaming={streaming} />
+              <Markdown text={run.text} streaming={streaming} onNavigate={onNavigate} />
             )}
           </AnswerBlocks>
         ) : null}

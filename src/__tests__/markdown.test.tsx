@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Markdown, parseBlocks } from '../components/markdown'
 
@@ -73,5 +74,98 @@ describe('Markdown', () => {
     expect(screen.queryByRole('link', { name: 'bad' })).toBeNull()
     expect(screen.getByText(/\[bad\]/)).toBeTruthy()
     expect(document.querySelector('img')).toBeNull()
+  })
+})
+
+describe('Markdown onNavigate', () => {
+  function setup(href: string) {
+    const onNavigate = vi.fn()
+    render(<Markdown text={`[go](${href})`} onNavigate={onNavigate} />)
+    const link = screen.getByRole('link', { name: 'go' })
+    // Reports whether the link handled the click itself, then stops jsdom from navigating.
+    const handles = (init?: MouseEventInit) => {
+      let handled = false
+      const stop = (event: Event) => {
+        handled = event.defaultPrevented
+        event.preventDefault()
+      }
+      window.addEventListener('click', stop, { once: true })
+      fireEvent.click(link, init)
+      return handled
+    }
+    return { onNavigate, link, handles }
+  }
+
+  it.each([
+    ['/work-orders/12?tab=log#last', '/work-orders/12?tab=log#last'],
+    [`${window.location.origin}/assets/17?x=1`, '/assets/17?x=1'],
+  ])('hands a plain click on %s to the host router', (href, target) => {
+    const { onNavigate, link, handles } = setup(href)
+    expect(link.getAttribute('href')).toBe(href)
+    expect(link.getAttribute('target')).toBeNull()
+    expect(handles()).toBe(true)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith(target)
+  })
+
+  it.each([
+    { ctrlKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { altKey: true },
+    { button: 1 },
+  ])('leaves a click with %j to the browser', (init) => {
+    const { onNavigate, handles } = setup('/work-orders/12')
+    expect(handles(init)).toBe(false)
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  // The last two resolve to this origin, but with a path a router would read as another host.
+  it.each([
+    'https://example.com/x',
+    '//evil.example/x',
+    '/\\evil.example/x',
+    'mailto:a@example.com',
+    '/.//evil.example/x',
+    `${window.location.origin}//evil.example/x`,
+  ])('opens %s in a new tab without calling the host', (href) => {
+    const { onNavigate, link, handles } = setup(href)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noreferrer noopener')
+    expect(handles()).toBe(false)
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it('hydrates server markup without a mismatch, then handles the in-app link', () => {
+    const onNavigate = vi.fn()
+    const answer = <Markdown text='[go](/work-orders/12)' onNavigate={onNavigate} />
+    const container = document.createElement('div')
+    vi.stubGlobal('window', undefined)
+    try {
+      container.innerHTML = renderToString(answer)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    document.body.append(container)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(answer, { container, hydrate: true })
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+
+    const link = screen.getByRole('link', { name: 'go' })
+    expect(link.getAttribute('target')).toBeNull()
+    fireEvent.click(link)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/work-orders/12')
+  })
+
+  it('opens an in-app link in a new tab when the host gives no callback', () => {
+    render(<Markdown text='[go](/work-orders/12)' />)
+    expect(screen.getByRole('link', { name: 'go' }).getAttribute('target')).toBe('_blank')
+  })
+
+  it.each(['## [go](/a)', '- [go](/a)', '> [go](/a)'])('covers links inside %j', (text) => {
+    const onNavigate = vi.fn()
+    render(<Markdown text={text} onNavigate={onNavigate} />)
+    fireEvent.click(screen.getByRole('link', { name: 'go' }))
+    expect(onNavigate).toHaveBeenCalledWith('/a')
   })
 })

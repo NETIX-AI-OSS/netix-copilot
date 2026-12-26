@@ -8,6 +8,7 @@ exports.cursorFromRunState = cursorFromRunState;
 exports.restoredRunCursor = restoredRunCursor;
 exports.isTerminalStatus = isTerminalStatus;
 exports.diffRunSnapshot = diffRunSnapshot;
+const is_record_1 = require("./is-record");
 const transcript_1 = require("./transcript");
 const CURSOR_PREFIX = 'agentic';
 function encodeCursor(cursor) {
@@ -75,16 +76,6 @@ function isTerminalStatus(status) {
         status === transcript_1.AGENTIC_STATUS.ERRORED ||
         status === transcript_1.AGENTIC_STATUS.CANCELLED);
 }
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-function commonPrefixLength(a, b) {
-    const limit = Math.min(a.length, b.length);
-    let index = 0;
-    while (index < limit && a.charCodeAt(index) === b.charCodeAt(index))
-        index += 1;
-    return index;
-}
 function usageSignature(usage) {
     if (!usage)
         return '';
@@ -126,7 +117,7 @@ function diffRunSnapshot(snapshot, cursor, turnId) {
     // the same way a stored row rebuilds.
     for (let index = cursor.logCount; index < log.length; index += 1) {
         const entry = log[index];
-        if (!isRecord(entry))
+        if (!(0, is_record_1.isRecord)(entry))
             continue;
         const planned = (0, transcript_1.readPlanOutput)(entry);
         if (planned !== undefined) {
@@ -140,14 +131,14 @@ function diffRunSnapshot(snapshot, cursor, turnId) {
     const text = typeof snapshot.response_text === 'string' ? snapshot.response_text : '';
     // The snapshot carries the whole answer every time, so only what is new goes out.
     if (text.length > cursor.textLength) {
-        const seen = text.slice(0, cursor.textLength);
-        const from = seen === text.slice(0, seen.length) ? cursor.textLength : commonPrefixLength(seen, text);
+        const added = text.slice(cursor.textLength);
+        // Advanced before emitting, because the event id encodes the cursor a resume starts from.
         cursor.textLength = text.length;
-        emit({ type: 'message_delta', text: text.slice(from) });
+        emit({ type: 'message_delta', text: added });
     }
     if (!cursor.chartEmitted &&
         snapshot.chart_available === true &&
-        isRecord(snapshot.chart_config)) {
+        (0, is_record_1.isRecord)(snapshot.chart_config)) {
         if (Object.keys(snapshot.chart_config).length > 0) {
             cursor.chartEmitted = true;
             emit({ type: 'chart', option: snapshot.chart_config });
@@ -158,7 +149,7 @@ function diffRunSnapshot(snapshot, cursor, turnId) {
         cursor.usageSignature = signature;
         emit({ type: 'usage', usage: (0, transcript_1.mapUsage)(snapshot.usage) });
     }
-    // The run summary rides on the terminal event, because the decoder would drop a twelfth event name.
+    // The run summary rides on the terminal event, because the decoder drops event names it does not know.
     const summary = (0, transcript_1.readRunSummary)(snapshot);
     if (snapshot.status === transcript_1.AGENTIC_STATUS.COMPLETED)
         emit({ type: 'done', turnId, ...summary });

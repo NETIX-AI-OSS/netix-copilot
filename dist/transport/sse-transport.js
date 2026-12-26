@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SseTransport = exports.DEFAULT_SSE_ENDPOINTS = void 0;
 const decode_1 = require("./decode");
 const http_1 = require("./http");
+const is_record_1 = require("./is-record");
 const run_diff_1 = require("./run-diff");
 const sse_1 = require("./sse");
 const transcript_1 = require("./transcript");
@@ -21,9 +22,6 @@ exports.DEFAULT_SSE_ENDPOINTS = {
     threadDetail: '/api/copilot-conversation/{threadId}/',
     threadTurns: '/api/copilot-turn/?conversation={threadId}',
 };
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 function readString(source, keys) {
     for (const key of keys) {
         const value = source[key];
@@ -98,7 +96,7 @@ class SseTransport {
             headers: { 'Idempotency-Key': input.idempotencyKey ?? (0, types_1.newIdempotencyKey)() },
             ...(signal ? { signal } : {}),
         });
-        if (!isRecord(payload))
+        if (!(0, is_record_1.isRecord)(payload))
             throw new Error('Copilot create-turn returned an unexpected payload.');
         const turnId = readString(payload, ['turn_id', 'turnId', 'id', 'run_id']);
         if (turnId === undefined)
@@ -110,9 +108,6 @@ class SseTransport {
         const streamUrl = readString(payload, ['stream_url', 'streamUrl']);
         if (streamUrl !== undefined)
             created.streamUrl = streamUrl;
-        const pollUrl = readString(payload, ['poll_url', 'pollUrl', 'events_url']);
-        if (pollUrl !== undefined)
-            created.pollUrl = pollUrl;
         const modelTier = readString(payload, ['model_tier', 'modelTier']);
         if (modelTier === 'base' || modelTier === 'high' || modelTier === 'max') {
             created.modelTier = modelTier;
@@ -139,17 +134,17 @@ class SseTransport {
         const path = (0, types_1.fillTemplate)(this.endpoints.threadTurns, {
             threadId: encodeURIComponent(threadId),
         });
-        const payload = await this.readOrEmpty(path, signal);
+        const payload = await (0, http_1.readOrEmpty)(this.config, path, signal);
         const rows = Array.isArray(payload)
             ? payload
-            : isRecord(payload) && Array.isArray(payload.results)
+            : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(isRecord).map((row, index) => (0, transcript_1.turnFromRow)(row, threadId, index));
+        return rows.filter(is_record_1.isRecord).map((row, index) => (0, transcript_1.turnFromRow)(row, threadId, index));
     }
     async fetchThreadAccess(threadId, signal) {
-        const payload = await this.readOrEmpty(this.threadPath(threadId), signal);
-        return { readOnly: isRecord(payload) && payload.read_only === true };
+        const payload = await (0, http_1.readOrEmpty)(this.config, this.threadPath(threadId), signal);
+        return { readOnly: (0, is_record_1.isRecord)(payload) && payload.read_only === true };
     }
     async listThreads(signal) {
         const separator = this.endpoints.threads.includes('?') ? '&' : '?';
@@ -157,13 +152,13 @@ class SseTransport {
         const path = surface
             ? `${this.endpoints.threads}${separator}surface=${encodeURIComponent(surface)}`
             : this.endpoints.threads;
-        const payload = await this.readOrEmpty(path, signal);
+        const payload = await (0, http_1.readOrEmpty)(this.config, path, signal);
         const rows = Array.isArray(payload)
             ? payload
-            : isRecord(payload) && Array.isArray(payload.results)
+            : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(isRecord).map(threadFromRow);
+        return rows.filter(is_record_1.isRecord).map(threadFromRow);
     }
     // Rename or pin a conversation. ConversationSerializer exposes `title` and `is_pinned` as its
     // writable fields and answers with the whole row, which is what the rail shows next.
@@ -178,7 +173,7 @@ class SseTransport {
             body,
             ...(signal ? { signal } : {}),
         });
-        if (!isRecord(payload))
+        if (!(0, is_record_1.isRecord)(payload))
             throw new Error('Copilot thread update returned an unexpected payload.');
         return threadFromRow(payload);
     }
@@ -190,18 +185,6 @@ class SseTransport {
     }
     threadPath(threadId) {
         return (0, types_1.fillTemplate)(this.endpoints.threadDetail, { threadId: encodeURIComponent(threadId) });
-    }
-    // A thread read that 404s means this cluster serves no thread store, which is an empty
-    // history rather than a failure. The dock is mounted on every route, so it must not throw.
-    async readOrEmpty(path, signal) {
-        try {
-            return await (0, http_1.requestJson)(this.config, path, { ...(signal ? { signal } : {}) });
-        }
-        catch (error) {
-            if ((0, http_1.isRouteMissing)(error))
-                return undefined;
-            throw error;
-        }
     }
     // Whether this cluster serves the copilot contract, asked of a route that takes no arguments and
     // so cannot answer about a resource. A missing route here is the one reply that proves absence;
@@ -311,7 +294,7 @@ class SseTransport {
         const path = (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId });
         try {
             const payload = await (0, http_1.requestJson)(this.config, path, { signal });
-            return isRecord(payload) ? payload : undefined;
+            return (0, is_record_1.isRecord)(payload) ? payload : undefined;
         }
         catch {
             return undefined;
@@ -321,30 +304,22 @@ class SseTransport {
     // is diffed exactly the way the agentic transport diffs its resource. An event page is still
     // accepted, so a host that points `pollTurn` at one of its own keeps working.
     async consumeByCursorPolling(options) {
-        const base = options.pollUrl ?? (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId: options.turnId });
-        const snapshotResource = options.pollUrl === undefined;
+        const path = (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId: options.turnId });
         const interval = this.config.pollIntervalMs ?? 1000;
-        let cursor = options.lastEventId;
         const snapshotCursor = options.restoredState !== undefined
             ? (0, run_diff_1.restoredRunCursor)(options.restoredState, options.lastEventId)
             : (0, run_diff_1.decodeCursor)(options.lastEventId);
-        let snapshotMode = false;
         let idleRounds = 0;
         while (!options.signal.aborted) {
-            // A run detail takes no cursor query; only an event page is asked to resume from one.
-            const query = cursor === undefined || snapshotMode || snapshotResource
-                ? ''
-                : `?after=${encodeURIComponent(cursor)}`;
-            const payload = await (0, http_1.requestJson)(this.config, `${base}${query}`, { signal: options.signal });
+            const payload = await (0, http_1.requestJson)(this.config, path, {
+                signal: options.signal,
+            });
             const page = payload.events ?? payload.results;
             let emitted = 0;
             let terminal = false;
             if (page === undefined) {
-                snapshotMode = true;
                 for (const enveloped of (0, run_diff_1.diffRunSnapshot)(payload, snapshotCursor, options.turnId)) {
                     emitted += 1;
-                    if (enveloped.id !== undefined)
-                        cursor = enveloped.id;
                     options.onEvent(enveloped);
                 }
                 if ((0, run_diff_1.isTerminalStatus)(payload.status))
@@ -356,13 +331,10 @@ class SseTransport {
                     if (!decoded)
                         continue;
                     emitted += 1;
-                    if (decoded.id !== undefined)
-                        cursor = decoded.id;
                     if ((0, types_1.isTerminalEvent)(decoded))
                         terminal = true;
                     options.onEvent(decoded);
                 }
-                cursor = payload.next_cursor ?? payload.nextCursor ?? payload.cursor ?? cursor;
                 if (terminal || payload.done === true)
                     return;
             }

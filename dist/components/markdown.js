@@ -8,7 +8,40 @@ const react_1 = require("react");
 const INLINE_PATTERN = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]*\]\([^)\s]+\))/g;
 const LINK_PATTERN = /^\[([^\]]*)\]\(([^)\s]+)\)$/;
 const SAFE_HREF = /^(https?:\/\/|\/|mailto:)/i;
-function renderInline(text, keyPrefix) {
+// The path, query and hash of a link into this app, or undefined for any other link. Compared by
+// resolved origin, because '//host' and '/\\host' start with a slash and still leave the app. A
+// path that itself starts with '//' is refused too: a router would read it as another host.
+function inAppTarget(href) {
+    try {
+        const url = new URL(href, window.location.origin);
+        if (url.origin !== window.location.origin || url.pathname.startsWith('//'))
+            return undefined;
+        return `${url.pathname}${url.search}${url.hash}`;
+    }
+    catch {
+        return undefined;
+    }
+}
+const neverChanges = () => () => undefined;
+function AnswerLink({ href, label, onNavigate }) {
+    // False on the server and while hydrating, so both render the same new-tab link. The page origin
+    // is only known in the browser, and React then renders again with it.
+    const inBrowser = (0, react_1.useSyncExternalStore)(neverChanges, () => true, () => false);
+    const target = onNavigate === undefined || !inBrowser ? undefined : inAppTarget(href);
+    if (onNavigate === undefined || target === undefined) {
+        return ((0, jsx_runtime_1.jsx)("a", { href: href, target: '_blank', rel: 'noreferrer noopener', children: label }));
+    }
+    const onClick = (event) => {
+        // A modified or non-primary click keeps its browser meaning, such as opening a new tab.
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        onNavigate(target);
+    };
+    return ((0, jsx_runtime_1.jsx)("a", { href: href, onClick: onClick, children: label }));
+}
+function renderInline(text, keyPrefix, onNavigate) {
     const nodes = [];
     let lastIndex = 0;
     let match;
@@ -29,8 +62,9 @@ function renderInline(text, keyPrefix) {
         }
         else {
             const link = LINK_PATTERN.exec(token);
-            if (link && SAFE_HREF.test(link[2] ?? '')) {
-                nodes.push((0, jsx_runtime_1.jsx)("a", { href: link[2], target: '_blank', rel: 'noreferrer noopener', children: link[1] === '' ? link[2] : link[1] }, key));
+            const href = link?.[2] ?? '';
+            if (SAFE_HREF.test(href)) {
+                nodes.push((0, jsx_runtime_1.jsx)(AnswerLink, { href: href, label: link?.[1] || href, onNavigate: onNavigate }, key));
             }
             else {
                 nodes.push(token);
@@ -141,15 +175,15 @@ function parseBlocks(markdown) {
     }
     return blocks;
 }
-function renderLines(lines, keyPrefix) {
+function renderLines(lines, keyPrefix, onNavigate) {
     return lines.flatMap((line, position) => {
-        const rendered = renderInline(line, `${keyPrefix}-${position}`);
+        const rendered = renderInline(line, `${keyPrefix}-${position}`, onNavigate);
         return position === lines.length - 1
             ? rendered
             : [...rendered, (0, jsx_runtime_1.jsx)("br", {}, `${keyPrefix}-br-${position}`)];
     });
 }
-function Markdown({ text, streaming = false }) {
+function Markdown({ text, streaming = false, onNavigate }) {
     const blocks = parseBlocks(text);
     const caret = streaming ? (0, jsx_runtime_1.jsx)("span", { className: 'nxcp-caret', "aria-hidden": 'true' }) : null;
     if (blocks.length === 0)
@@ -159,20 +193,20 @@ function Markdown({ text, streaming = false }) {
             switch (block.kind) {
                 case 'heading': {
                     const Tag = ['h1', 'h2', 'h3'][block.level - 1] ?? 'h3';
-                    return ((0, jsx_runtime_1.jsxs)(Tag, { children: [renderInline(block.text, block.key), tail] }, block.key));
+                    return ((0, jsx_runtime_1.jsxs)(Tag, { children: [renderInline(block.text, block.key, onNavigate), tail] }, block.key));
                 }
                 case 'code':
                     return ((0, jsx_runtime_1.jsxs)("pre", { "data-closed": block.closed ? 'true' : 'false', children: [(0, jsx_runtime_1.jsx)("code", { ...(block.language ? { 'data-language': block.language } : {}), children: block.lines.join('\n') }), tail] }, block.key));
                 case 'list': {
-                    const items = block.items.map((item, position) => ((0, jsx_runtime_1.jsxs)("li", { children: [renderInline(item, `${block.key}-${position}`), position === block.items.length - 1 ? tail : null] }, `${block.key}-${position}`)));
+                    const items = block.items.map((item, position) => ((0, jsx_runtime_1.jsxs)("li", { children: [renderInline(item, `${block.key}-${position}`, onNavigate), position === block.items.length - 1 ? tail : null] }, `${block.key}-${position}`)));
                     return block.ordered ? ((0, jsx_runtime_1.jsx)("ol", { children: items }, block.key)) : ((0, jsx_runtime_1.jsx)("ul", { children: items }, block.key));
                 }
                 case 'quote':
-                    return ((0, jsx_runtime_1.jsxs)("blockquote", { children: [renderLines(block.lines, block.key), tail] }, block.key));
+                    return ((0, jsx_runtime_1.jsxs)("blockquote", { children: [renderLines(block.lines, block.key, onNavigate), tail] }, block.key));
                 case 'rule':
                     return ((0, jsx_runtime_1.jsxs)(react_1.Fragment, { children: [(0, jsx_runtime_1.jsx)("hr", {}), tail] }, block.key));
                 default:
-                    return ((0, jsx_runtime_1.jsxs)("p", { children: [renderLines(block.lines, block.key), tail] }, block.key));
+                    return ((0, jsx_runtime_1.jsxs)("p", { children: [renderLines(block.lines, block.key, onNavigate), tail] }, block.key));
             }
         }) }));
 }

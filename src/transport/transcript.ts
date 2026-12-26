@@ -21,6 +21,7 @@ import type {
   RunRoute,
   RunState,
 } from '../types'
+import { isRecord } from './is-record'
 import { normalizeResultData } from './result-data'
 import type { CopilotTranscriptTurn } from './types'
 
@@ -56,12 +57,10 @@ export interface CopilotRunRow {
   updated_on?: string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 // execution_log entries are { tool, call_id, iteration, arguments, output } with `arguments` as a
 // real object on REST and as a truncated string on the stream, so both have to flatten to a line.
+// Approval cards separately retain the complete structured object, because approving from
+// truncated text is unsafe.
 export function summarizeArguments(value: unknown): string | undefined {
   if (typeof value === 'string') return value === '' ? undefined : value
   if (!isRecord(value)) return undefined

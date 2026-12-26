@@ -2,7 +2,6 @@ export interface SseFrame {
     event: string;
     data: string;
     id?: string;
-    retryMs?: number;
 }
 export declare class SseParser {
     private buffer;
@@ -10,7 +9,6 @@ export declare class SseParser {
     private eventName;
     private lastId;
     private frameId;
-    private retryMs;
     private sawFrameId;
     push(chunk: string): SseFrame[];
     flush(): SseFrame[];

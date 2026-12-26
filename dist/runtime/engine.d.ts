@@ -41,8 +41,6 @@ export interface CopilotEngineOptions {
     onlineSource?: OnlineSource;
     logger?: CopilotLogger;
     now?: () => number;
-    setTimeoutImpl?: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>;
-    clearTimeoutImpl?: (handle: ReturnType<typeof setTimeout>) => void;
     conversationSurface?: 'web' | 'mobile' | 'embed' | 'api';
     slowRunThresholdMs?: number;
     onLifecycleEvent?: (event: CopilotLifecycleEvent) => void;
@@ -52,8 +50,6 @@ export declare class CopilotEngine {
     private readonly options;
     private readonly listeners;
     private readonly now;
-    private readonly schedule;
-    private readonly unschedule;
     private snapshot;
     private controller;
     private refCount;
@@ -63,7 +59,6 @@ export declare class CopilotEngine {
     private localTurnSeq;
     private threadSeq;
     private activeStreamUrl;
-    private activePollUrl;
     private activeRestoredState;
     private activeSlowHandle;
     private readonly liveTurnIds;

@@ -35,7 +35,6 @@ export declare class SseTransport implements CopilotTransport {
     updateThread(threadId: string, patch: ThreadPatch, signal?: AbortSignal): Promise<CopilotThread>;
     deleteThread(threadId: string, signal?: AbortSignal): Promise<void>;
     private threadPath;
-    private readOrEmpty;
     isDeployed(signal?: AbortSignal): Promise<boolean>;
     consumeRun(options: ConsumeRunOptions): Promise<void>;
     private consumeByStreaming;

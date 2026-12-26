@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { CopilotEngine } from '../runtime/engine'
+import type { CopilotTransportConfig } from '../transport'
 import { createTransport } from '../transport'
 import { AgenticTransport } from '../transport/agentic-transport'
 import { AutoTransport } from '../transport/auto-transport'
@@ -120,6 +121,57 @@ describe('DEFAULT_SSE_ENDPOINTS', () => {
   })
 })
 
+describe('createTransport thread list filter', () => {
+  async function listedUrl(config: Partial<CopilotTransportConfig>): Promise<string> {
+    const fetchImpl = vi.fn(async () => jsonResponse([]))
+    await createTransport({
+      baseUrl: 'https://ml.example.com',
+      fetchImpl: fetchImpl as never,
+      ...config,
+    }).listThreads()
+    return (fetchImpl.mock.calls[0] as unknown as [string])[0]
+  }
+
+  it.each(['auto', 'sse'] as const)(
+    'asks for the configured surface only, over %s',
+    async (transport) => {
+      expect(await listedUrl({ transport, conversationSurface: 'embed' })).toBe(
+        'https://ml.example.com/api/copilot-conversation/?surface=embed',
+      )
+    },
+  )
+
+  it.each(['agentic', 'auto'] as const)(
+    'filters the poll contract rows itself, over %s',
+    async (transport) => {
+      const created = jsonResponse({ id: 9 }, 201)
+      const rows = [
+        { id: 1, conversation_surface: 'web' },
+        { id: 2, conversation_surface: 'embed' },
+      ]
+      // Only the poll contract is deployed, so 'auto' degrades on its first send.
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        if (!url.includes('/api/agentic-ml-request/')) return errorResponse(404)
+        return init?.method === 'POST' ? created : jsonResponse(rows)
+      })
+      const chosen = createTransport({
+        baseUrl: 'https://ml.example.com',
+        fetchImpl: fetchImpl as never,
+        getIdentity: () => ({ organizationId: 7, userId: 42 }),
+        transport,
+        conversationSurface: 'embed',
+      })
+      await chosen.createTurn({ prompt: 'hi' })
+      expect(chosen.name).toBe('agentic')
+      expect((await chosen.listThreads()).map((thread) => thread.id)).toEqual(['2'])
+    },
+  )
+
+  it('asks for every surface when none is configured', async () => {
+    expect(await listedUrl({})).toBe('https://ml.example.com/api/copilot-conversation/')
+  })
+})
+
 describe('SseTransport streaming and fallback', () => {
   it('reads an SSE stream with Accept, Bearer auth, optional Last-Event-ID and custom streamUrl', async () => {
     const { transport, fetchImpl } = sseTransport(
@@ -171,13 +223,22 @@ describe('SseTransport streaming and fallback', () => {
     ])
     expect((await collect(jsonFallback.transport)).map((e) => e.event.type)).toEqual(['done'])
 
-    const cursorPoll = sseTransport([
-      errorResponse(404),
-      jsonResponse({ events: [{ event: 'message_delta', text: 'a', id: 'c1' }] }),
-      jsonResponse({ events: [{ event: 'done', id: 'c2' }], done: true }),
+    // An event page from a host's own route is read until its terminal event, over several rounds.
+    const eventPages = sseTransport(
+      [
+        errorResponse(404),
+        jsonResponse({ events: [{ event: 'message_delta', text: 'a', id: 'c1' }] }),
+        jsonResponse({ events: [{ event: 'done', id: 'c2' }] }),
+      ],
+      { endpoints: { pollTurn: '/custom/events/{turnId}' } },
+    )
+    expect((await collect(eventPages.transport)).map((e) => e.event.type)).toEqual([
+      'message_delta',
+      'done',
     ])
-    await collect(cursorPoll.transport, { pollUrl: '/custom/events/t1' })
-    expect((cursorPoll.fetchImpl.mock.calls[2] as [string])[0]).toContain('after=c1')
+    for (const call of eventPages.fetchImpl.mock.calls.slice(1)) {
+      expect((call as unknown as [string])[0]).toBe('https://ml.example.com/custom/events/t1')
+    }
 
     const detailFallback = sseTransport([
       errorResponse(404),

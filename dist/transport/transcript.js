@@ -29,6 +29,7 @@ exports.runFromRow = runFromRow;
 exports.transcriptFromRequest = transcriptFromRequest;
 exports.turnFromRow = turnFromRow;
 const trace_model_1 = require("../runtime/trace-model");
+const is_record_1 = require("./is-record");
 const result_data_1 = require("./result-data");
 // service/models.py StatusChoices.
 exports.AGENTIC_STATUS = {
@@ -38,15 +39,14 @@ exports.AGENTIC_STATUS = {
     PROCESSING: 3,
     CANCELLED: 4,
 };
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 // execution_log entries are { tool, call_id, iteration, arguments, output } with `arguments` as a
 // real object on REST and as a truncated string on the stream, so both have to flatten to a line.
+// Approval cards separately retain the complete structured object, because approving from
+// truncated text is unsafe.
 function summarizeArguments(value) {
     if (typeof value === 'string')
         return value === '' ? undefined : value;
-    if (!isRecord(value))
+    if (!(0, is_record_1.isRecord)(value))
         return undefined;
     const parts = [];
     for (const [key, entry] of Object.entries(value)) {
@@ -118,8 +118,8 @@ function lineageOf(entry) {
 function withKind(step, entry) {
     if (!(0, trace_model_1.isAgentStep)(step))
         return { ...step, kind: 'tool' };
-    const args = isRecord(entry.arguments) ? entry.arguments : {};
-    const output = isRecord(entry.output) ? entry.output : {};
+    const args = (0, is_record_1.isRecord)(entry.arguments) ? entry.arguments : {};
+    const output = (0, is_record_1.isRecord)(entry.output) ? entry.output : {};
     const task = typeof args.task === 'string' && args.task !== '' ? args.task : undefined;
     const feedback = typeof args.feedback === 'string' && args.feedback !== '' ? args.feedback : undefined;
     return {
@@ -133,7 +133,7 @@ function withKind(step, entry) {
 }
 function planSteps(plan) {
     return plan
-        .filter(isRecord)
+        .filter(is_record_1.isRecord)
         .filter((entry) => entry.tool !== trace_model_1.PLAN_TOOL)
         .map((entry, index) => {
         const summary = summarizeArguments(entry.arguments);
@@ -143,7 +143,7 @@ function planSteps(plan) {
             status: planStatus(entry.status),
             ...(typeof entry.tool === 'string' ? { tool: entry.tool } : {}),
             ...(summary === undefined ? {} : { argsSummary: summary }),
-            ...(isRecord(entry.arguments) ? { arguments: entry.arguments } : {}),
+            ...((0, is_record_1.isRecord)(entry.arguments) ? { arguments: entry.arguments } : {}),
             ...(typeof entry.detail === 'string' ? { detail: entry.detail } : {}),
             ...lineageOf(entry),
         }, entry);
@@ -162,7 +162,7 @@ function outputStatus(entry) {
         if (entry.status === 'error')
             return 'error';
     }
-    const output = isRecord(entry.output) ? entry.output : undefined;
+    const output = (0, is_record_1.isRecord)(entry.output) ? entry.output : undefined;
     if (output === undefined || output.error === undefined)
         return 'ok';
     const approval = typeof output.approval_status === 'string' ? PLAN_STATUSES[output.approval_status] : undefined;
@@ -176,7 +176,7 @@ function logStep(entry, index) {
         status: outputStatus(entry),
         ...(typeof entry.tool === 'string' ? { tool: entry.tool } : {}),
         ...(summary === undefined ? {} : { argsSummary: summary }),
-        ...(isRecord(entry.arguments) ? { arguments: entry.arguments } : {}),
+        ...((0, is_record_1.isRecord)(entry.arguments) ? { arguments: entry.arguments } : {}),
         ...lineageOf(entry),
         ...(entry.output === undefined ? {} : { output: entry.output }),
     }, entry);
@@ -185,10 +185,10 @@ function logStep(entry, index) {
 // the live step events carried, so a flat live trace re-parents rather than duplicates; an older
 // backend that stored none gets ids derived from the parent instead.
 function childSteps(parent, entry) {
-    const output = isRecord(entry.output) ? entry.output : {};
+    const output = (0, is_record_1.isRecord)(entry.output) ? entry.output : {};
     const log = Array.isArray(output.sub_execution_log) ? output.sub_execution_log : [];
     const agent = typeof output.specialist === 'string' ? output.specialist : parent.agent;
-    return log.filter(isRecord).map((child, index) => {
+    return log.filter(is_record_1.isRecord).map((child, index) => {
         const callId = child.call_id ?? child.callId;
         const summary = summarizeArguments(child.arguments);
         return {
@@ -198,7 +198,7 @@ function childSteps(parent, entry) {
             kind: 'tool',
             ...(typeof child.tool === 'string' ? { tool: child.tool } : {}),
             ...(summary === undefined ? {} : { argsSummary: summary }),
-            ...(isRecord(child.arguments) ? { arguments: child.arguments } : {}),
+            ...((0, is_record_1.isRecord)(child.arguments) ? { arguments: child.arguments } : {}),
             ...(typeof child.detail === 'string' ? { detail: child.detail } : {}),
             ...lineageOf(child),
             ...(agent === undefined ? {} : { agent }),
@@ -218,7 +218,7 @@ function logSteps(entry, index) {
 function readPlanOutput(entry) {
     if (entry.tool !== trace_model_1.PLAN_TOOL)
         return undefined;
-    const output = isRecord(entry.output) ? entry.output : {};
+    const output = (0, is_record_1.isRecord)(entry.output) ? entry.output : {};
     const lines = Array.isArray(output.steps)
         ? output.steps.filter((line) => typeof line === 'string')
         : [];
@@ -239,7 +239,7 @@ function rebuildRun(row) {
     const traced = planSteps(stored);
     const marker = traced.find((step) => step.kind === 'agent' && DIRECT_MARKER.test(step.id));
     const steps = traced.filter((step) => step !== marker);
-    const log = (Array.isArray(row.execution_log) ? row.execution_log : []).filter(isRecord);
+    const log = (Array.isArray(row.execution_log) ? row.execution_log : []).filter(is_record_1.isRecord);
     for (let index = 0; index < log.length; index += 1) {
         const entry = log[index];
         const planned = readPlanOutput(entry);
@@ -275,7 +275,7 @@ function lastToolOutput(row) {
     const log = Array.isArray(row.execution_log) ? row.execution_log : [];
     for (let index = log.length - 1; index >= 0; index -= 1) {
         const entry = log[index];
-        if (!isRecord(entry))
+        if (!(0, is_record_1.isRecord)(entry))
             continue;
         const table = (0, result_data_1.normalizeResultData)(entry.output);
         if (table !== undefined && table.rows.length > 0)
@@ -362,7 +362,7 @@ function parseMessages(value) {
         return [];
     const messages = [];
     for (const entry of parsed) {
-        if (!isRecord(entry))
+        if (!(0, is_record_1.isRecord)(entry))
             continue;
         const role = typeof entry.role === 'string' ? entry.role : '';
         const content = typeof entry.content === 'string' ? entry.content.trim() : '';
@@ -373,7 +373,7 @@ function parseMessages(value) {
     return messages;
 }
 function chartsFrom(row, idPrefix) {
-    if (!isRecord(row.chart_config) || Object.keys(row.chart_config).length === 0)
+    if (!(0, is_record_1.isRecord)(row.chart_config) || Object.keys(row.chart_config).length === 0)
         return [];
     // chart_available is the flag the drawers gated on; an option object without it is still a
     // chart, so only an explicit false suppresses it.

@@ -30,7 +30,6 @@ export interface CopilotConfig extends CopilotTransportConfig {
   maxResumeAttempts?: number
   resumeDelayMs?: number
   logger?: CopilotLogger
-  conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
   // A single privacy-safe event fires when a live run crosses this duration. Defaults to 10 s.
   slowRunThresholdMs?: number
 }
@@ -66,21 +65,13 @@ export function CopilotProvider({
     () =>
       new CopilotEngine({
         transport: transport ?? createTransport(config),
-        ...(config.teardownGraceMs === undefined
-          ? {}
-          : { teardownGraceMs: config.teardownGraceMs }),
-        ...(config.maxResumeAttempts === undefined
-          ? {}
-          : { maxResumeAttempts: config.maxResumeAttempts }),
-        ...(config.resumeDelayMs === undefined ? {} : { resumeDelayMs: config.resumeDelayMs }),
-        ...(config.logger ? { logger: config.logger } : {}),
-        ...(config.conversationSurface ? { conversationSurface: config.conversationSurface } : {}),
-        ...(config.slowRunThresholdMs === undefined
-          ? {}
-          : { slowRunThresholdMs: config.slowRunThresholdMs }),
-        ...(adapters.onLifecycleEvent === undefined
-          ? {}
-          : { onLifecycleEvent: adapters.onLifecycleEvent }),
+        teardownGraceMs: config.teardownGraceMs,
+        maxResumeAttempts: config.maxResumeAttempts,
+        resumeDelayMs: config.resumeDelayMs,
+        logger: config.logger,
+        conversationSurface: config.conversationSurface,
+        slowRunThresholdMs: config.slowRunThresholdMs,
+        onLifecycleEvent: adapters.onLifecycleEvent,
       }),
   )
 

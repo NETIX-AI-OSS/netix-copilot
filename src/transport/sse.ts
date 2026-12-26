@@ -7,7 +7,6 @@ export interface SseFrame {
   event: string
   data: string
   id?: string
-  retryMs?: number
 }
 
 const FIELD_SEPARATOR = ':'
@@ -22,7 +21,6 @@ export class SseParser {
   private eventName = ''
   private lastId: string | undefined
   private frameId: string | undefined
-  private retryMs: number | undefined
   private sawFrameId = false
 
   // Feed a chunk of decoded text, receive every frame completed by it.
@@ -100,11 +98,6 @@ export class SseParser {
           this.sawFrameId = true
         }
         break
-      case 'retry': {
-        const parsed = Number(value)
-        if (Number.isInteger(parsed) && parsed >= 0) this.retryMs = parsed
-        break
-      }
       default:
         break
     }
@@ -128,7 +121,6 @@ export class SseParser {
     } else if (this.lastId !== undefined) {
       frame.id = this.lastId
     }
-    if (this.retryMs !== undefined) frame.retryMs = this.retryMs
     this.resetFrame()
     return frame
   }

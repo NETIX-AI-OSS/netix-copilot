@@ -99,8 +99,9 @@ export interface CopilotThemeTokens {
   radiusPill?: string
   fontFamily?: string
   monoFontFamily?: string
-  // `shadow` remains the dock elevation; `elev1..3` are the finer scale (dark hosts pass inset
-  // borders here instead of shadows, as the NETIX tokens do).
+  // `shadow` is the older name for `elev3`, the dock elevation, and applies when `elev3` is unset.
+  // `elev1..3` are the finer scale (dark hosts pass inset borders here instead of shadows, as the
+  // NETIX tokens do).
   shadow?: string
   elev1?: string
   elev2?: string
@@ -150,7 +151,8 @@ export interface CopilotAdapters {
   renderMarkdown?: (markdown: string, context: CopilotMarkdownRenderContext) => ReactNode
   // Last chance to change what goes on the wire. The transcript keeps what the user typed.
   transformPrompt?: CopilotPromptTransform
-  // Called when the assistant offers a link into the host app.
+  // Called on a plain click on an answer link into the host app, with its path, query and hash.
+  // Other links open in a new tab. A host `renderMarkdown` handles its own links.
   onNavigate?: (href: string) => void
   // Route the SDK's small confirmations (copied, exported, deleted) through the host's toaster.
   // Without it the SDK shows its own bottom-centre pill.

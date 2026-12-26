@@ -246,6 +246,8 @@ describe('AgenticTransport.consumeRun and cursors', () => {
         .filter((e) => e.event.type === 'message_delta')
         .map((e) => (e.event.type === 'message_delta' ? e.event.text : '')),
     ).toEqual([' world'])
+    const delta = events.find((e) => e.event.type === 'message_delta')
+    expect(decodeCursor(delta?.id).textLength).toBe('Hello world'.length)
     expect(events.some((e) => e.event.type === 'run_started')).toBe(false)
   })
 
@@ -342,6 +344,20 @@ describe('AgenticTransport threads and unsupported operations', () => {
     expect(await transport.listThreads()).toEqual([])
     expect(await transport.fetchThread('4')).toEqual([])
     await expect(transport.listThreads()).rejects.toThrow(/status 500/)
+  })
+
+  it('lists only the configured surface, keeping rows that do not say which one they are', async () => {
+    const rows = [
+      { id: 1, prompt_text: 'web', conversation_surface: 'web' },
+      { id: 2, prompt_text: 'embed', conversation_surface: 'embed' },
+      { id: 3, prompt_text: 'unknown' },
+    ]
+    const ids = async (overrides = {}) =>
+      (await transportWith([jsonResponse(rows)], overrides).transport.listThreads()).map(
+        (thread) => thread.id,
+      )
+    expect(await ids({ conversationSurface: 'embed' })).toEqual(['2', '3'])
+    expect(await ids()).toEqual(['1', '2', '3'])
   })
 
   it('rejects unsupported cancel/approval and exposes no thread mutations', async () => {

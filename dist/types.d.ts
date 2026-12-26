@@ -105,9 +105,6 @@ export interface AgentFinishedEvent {
     callId: string;
     status: 'ok' | 'error';
     durationMs?: number;
-    toolsUsed?: string[];
-    responseChars?: number;
-    chartAvailable?: boolean;
     finishedAt?: number;
 }
 export interface StepStartedEvent {
@@ -154,14 +151,6 @@ export interface CopilotChart {
     id: string;
     option: JsonObject;
     title?: string;
-}
-export interface CopilotMessage {
-    id: string;
-    role: 'user' | 'assistant';
-    text: string;
-    createdAt: number;
-    charts?: CopilotChart[];
-    error?: CopilotErrorPayload;
 }
 export interface CopilotThread {
     id: string;

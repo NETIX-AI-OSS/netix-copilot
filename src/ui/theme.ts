@@ -27,7 +27,8 @@ const TOKEN_TO_VARIABLE: Record<keyof Omit<CopilotThemeTokens, 'colorScheme'>, s
   radiusPill: '--nxcp-radius-pill',
   fontFamily: '--nxcp-font',
   monoFontFamily: '--nxcp-mono',
-  shadow: '--nxcp-shadow',
+  // The older name for elev3. Listed first, so an explicit elev3 wins.
+  shadow: '--nxcp-elev-3',
   elev1: '--nxcp-elev-1',
   elev2: '--nxcp-elev-2',
   elev3: '--nxcp-elev-3',
@@ -97,5 +98,8 @@ const HOST_VARIABLE_THEME: CopilotThemeTokens = {
  * `adapters.theme`; `overrides` replaces single tokens, e.g. `{ domainCafm: 'var(--brand-cafm)' }`.
  */
 export function hostVariableTheme(overrides: CopilotThemeTokens = {}): CopilotThemeTokens {
-  return { ...HOST_VARIABLE_THEME, ...overrides }
+  const theme = { ...HOST_VARIABLE_THEME, ...overrides }
+  // The base theme always sets elev3, which would hide a host that overrides only `shadow`.
+  if (overrides.shadow && !overrides.elev3) theme.elev3 = overrides.shadow
+  return theme
 }

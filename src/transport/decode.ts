@@ -17,8 +17,10 @@ import type {
   StepStatus,
 } from '../types'
 import { COPILOT_EVENT_NAMES } from '../types'
+import { isRecord } from './is-record'
 import { normalizeResultData } from './result-data'
 import type { SseFrame } from './sse'
+import { summarizeArguments } from './transcript'
 
 const EVENT_NAMES = new Set<string>(COPILOT_EVENT_NAMES)
 
@@ -50,10 +52,6 @@ const STATUS_ALIASES: Record<string, StepStatus> = {
   requires_approval: 'awaiting_approval',
   denied: 'rejected',
   canceled: 'cancelled',
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function pick(source: Record<string, unknown>, keys: string[]): unknown {
@@ -96,28 +94,6 @@ let syntheticStepCounter = 0
 // Exported so tests can make step ids deterministic.
 export function resetSyntheticStepCounter(): void {
   syntheticStepCounter = 0
-}
-
-// A compact summary keeps ordinary trace rows readable. Approval cards separately retain the
-// complete structured object, because approving from truncated text is unsafe.
-function summarizeArguments(value: unknown): string | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value
-  if (!isRecord(value)) return undefined
-  const parts: string[] = []
-  for (const [key, entry] of Object.entries(value)) {
-    if (entry === null || entry === undefined) continue
-    const rendered =
-      typeof entry === 'object'
-        ? Array.isArray(entry)
-          ? `[${entry.length}]`
-          : '{…}'
-        : String(entry)
-    parts.push(`${key}=${rendered}`)
-    if (parts.length === 4) break
-  }
-  if (parts.length === 0) return undefined
-  const summary = parts.join(', ')
-  return summary.length > 160 ? `${summary.slice(0, 159)}…` : summary
 }
 
 // ml-engine sends call_id on both step_started and step_result for the same tool call, so it is
@@ -217,14 +193,6 @@ function decodeAgentFinished(payload: Record<string, unknown>): CopilotEvent | n
   }
   const durationMs = asNumber(pick(payload, ['duration_ms', 'durationMs']))
   if (durationMs !== undefined) event.durationMs = durationMs
-  const tools = pick(payload, ['tools_used', 'toolsUsed', 'tools'])
-  if (Array.isArray(tools)) {
-    event.toolsUsed = tools.map(asString).filter((name): name is string => name !== undefined)
-  }
-  const responseChars = asNumber(pick(payload, ['response_chars', 'responseChars']))
-  if (responseChars !== undefined) event.responseChars = responseChars
-  const chartAvailable = pick(payload, ['chart_available', 'chartAvailable'])
-  if (typeof chartAvailable === 'boolean') event.chartAvailable = chartAvailable
   const finishedAt = asNumber(pick(payload, ['finished_at', 'finishedAt']))
   if (finishedAt !== undefined) event.finishedAt = finishedAt
   return event

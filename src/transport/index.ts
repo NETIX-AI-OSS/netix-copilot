@@ -16,32 +16,14 @@ export interface CopilotTransportConfig extends HttpConfig {
   pollIntervalMs?: number
   maxPollIntervalMs?: number
   sleepImpl?: (ms: number, signal?: AbortSignal) => Promise<void>
+  // The surface new turns are recorded under, and the only one the thread list then shows. Without
+  // it the list covers every surface and new turns are recorded as 'web'.
+  conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
 }
 
 export function createTransport(config: CopilotTransportConfig): CopilotTransport {
-  const http: HttpConfig = {
-    baseUrl: config.baseUrl,
-    ...(config.getAuthToken ? { getAuthToken: config.getAuthToken } : {}),
-    ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {}),
-    ...(config.headers ? { headers: config.headers } : {}),
-  }
-  const streaming = new SseTransport({
-    ...http,
-    ...(config.sseEndpoints ? { endpoints: config.sseEndpoints } : {}),
-    ...(config.pollIntervalMs === undefined ? {} : { pollIntervalMs: config.pollIntervalMs }),
-    ...(config.sleepImpl ? { sleepImpl: config.sleepImpl } : {}),
-  })
-  const polling = new AgenticTransport({
-    ...http,
-    ...(config.agenticEndpoints ? { endpoints: config.agenticEndpoints } : {}),
-    ...(config.getIdentity ? { getIdentity: config.getIdentity } : {}),
-    ...(config.maxTokens === undefined ? {} : { maxTokens: config.maxTokens }),
-    ...(config.pollIntervalMs === undefined ? {} : { pollIntervalMs: config.pollIntervalMs }),
-    ...(config.maxPollIntervalMs === undefined
-      ? {}
-      : { maxPollIntervalMs: config.maxPollIntervalMs }),
-    ...(config.sleepImpl ? { sleepImpl: config.sleepImpl } : {}),
-  })
+  const streaming = new SseTransport({ ...config, endpoints: config.sseEndpoints })
+  const polling = new AgenticTransport({ ...config, endpoints: config.agenticEndpoints })
 
   switch (config.transport ?? 'auto') {
     case 'sse':

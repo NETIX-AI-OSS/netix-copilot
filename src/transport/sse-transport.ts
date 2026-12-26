@@ -10,9 +10,11 @@ import {
   CopilotHttpError,
   isRouteMissing,
   joinUrl,
+  readOrEmpty,
   request,
   requestJson,
 } from './http'
+import { isRecord } from './is-record'
 import type { RunSnapshot } from './run-diff'
 import { decodeCursor, diffRunSnapshot, isTerminalStatus, restoredRunCursor } from './run-diff'
 import { readSseStream, SseParser } from './sse'
@@ -68,14 +70,7 @@ export interface SseTransportConfig extends HttpConfig {
 interface CursorPollResponse {
   events?: unknown[]
   results?: unknown[]
-  cursor?: string
-  next_cursor?: string
-  nextCursor?: string
   done?: boolean
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function readString(source: Record<string, unknown>, keys: string[]): string | undefined {
@@ -160,8 +155,6 @@ export class SseTransport implements CopilotTransport {
     if (threadId !== undefined) created.threadId = threadId
     const streamUrl = readString(payload, ['stream_url', 'streamUrl'])
     if (streamUrl !== undefined) created.streamUrl = streamUrl
-    const pollUrl = readString(payload, ['poll_url', 'pollUrl', 'events_url'])
-    if (pollUrl !== undefined) created.pollUrl = pollUrl
     const modelTier = readString(payload, ['model_tier', 'modelTier'])
     if (modelTier === 'base' || modelTier === 'high' || modelTier === 'max') {
       created.modelTier = modelTier
@@ -191,7 +184,7 @@ export class SseTransport implements CopilotTransport {
     const path = fillTemplate(this.endpoints.threadTurns, {
       threadId: encodeURIComponent(threadId),
     })
-    const payload = await this.readOrEmpty<unknown>(path, signal)
+    const payload = await readOrEmpty<unknown>(this.config, path, signal)
     const rows = Array.isArray(payload)
       ? payload
       : isRecord(payload) && Array.isArray(payload.results)
@@ -201,7 +194,7 @@ export class SseTransport implements CopilotTransport {
   }
 
   async fetchThreadAccess(threadId: string, signal?: AbortSignal): Promise<{ readOnly: boolean }> {
-    const payload = await this.readOrEmpty<unknown>(this.threadPath(threadId), signal)
+    const payload = await readOrEmpty<unknown>(this.config, this.threadPath(threadId), signal)
     return { readOnly: isRecord(payload) && payload.read_only === true }
   }
 
@@ -211,7 +204,7 @@ export class SseTransport implements CopilotTransport {
     const path = surface
       ? `${this.endpoints.threads}${separator}surface=${encodeURIComponent(surface)}`
       : this.endpoints.threads
-    const payload = await this.readOrEmpty<unknown>(path, signal)
+    const payload = await readOrEmpty<unknown>(this.config, path, signal)
     const rows = Array.isArray(payload)
       ? payload
       : isRecord(payload) && Array.isArray(payload.results)
@@ -248,17 +241,6 @@ export class SseTransport implements CopilotTransport {
 
   private threadPath(threadId: string): string {
     return fillTemplate(this.endpoints.threadDetail, { threadId: encodeURIComponent(threadId) })
-  }
-
-  // A thread read that 404s means this cluster serves no thread store, which is an empty
-  // history rather than a failure. The dock is mounted on every route, so it must not throw.
-  private async readOrEmpty<T>(path: string, signal?: AbortSignal): Promise<T | undefined> {
-    try {
-      return await requestJson<T>(this.config, path, { ...(signal ? { signal } : {}) })
-    } catch (error) {
-      if (isRouteMissing(error)) return undefined
-      throw error
-    }
   }
 
   // Whether this cluster serves the copilot contract, asked of a route that takes no arguments and
@@ -389,38 +371,25 @@ export class SseTransport implements CopilotTransport {
   // is diffed exactly the way the agentic transport diffs its resource. An event page is still
   // accepted, so a host that points `pollTurn` at one of its own keeps working.
   private async consumeByCursorPolling(options: ConsumeRunOptions): Promise<void> {
-    const base =
-      options.pollUrl ?? fillTemplate(this.endpoints.pollTurn, { turnId: options.turnId })
-    const snapshotResource = options.pollUrl === undefined
+    const path = fillTemplate(this.endpoints.pollTurn, { turnId: options.turnId })
     const interval = this.config.pollIntervalMs ?? 1000
-    let cursor = options.lastEventId
     const snapshotCursor =
       options.restoredState !== undefined
         ? restoredRunCursor(options.restoredState, options.lastEventId)
         : decodeCursor(options.lastEventId)
-    let snapshotMode = false
     let idleRounds = 0
 
     while (!options.signal.aborted) {
-      // A run detail takes no cursor query; only an event page is asked to resume from one.
-      const query =
-        cursor === undefined || snapshotMode || snapshotResource
-          ? ''
-          : `?after=${encodeURIComponent(cursor)}`
-      const payload = await requestJson<CursorPollResponse & RunSnapshot>(
-        this.config,
-        `${base}${query}`,
-        { signal: options.signal },
-      )
+      const payload = await requestJson<CursorPollResponse & RunSnapshot>(this.config, path, {
+        signal: options.signal,
+      })
       const page = payload.events ?? payload.results
       let emitted = 0
       let terminal = false
 
       if (page === undefined) {
-        snapshotMode = true
         for (const enveloped of diffRunSnapshot(payload, snapshotCursor, options.turnId)) {
           emitted += 1
-          if (enveloped.id !== undefined) cursor = enveloped.id
           options.onEvent(enveloped)
         }
         if (isTerminalStatus(payload.status)) return
@@ -429,11 +398,9 @@ export class SseTransport implements CopilotTransport {
           const decoded = decodePolledEvent(row)
           if (!decoded) continue
           emitted += 1
-          if (decoded.id !== undefined) cursor = decoded.id
           if (isTerminalEvent(decoded)) terminal = true
           options.onEvent(decoded)
         }
-        cursor = payload.next_cursor ?? payload.nextCursor ?? payload.cursor ?? cursor
         if (terminal || payload.done === true) return
       }
 

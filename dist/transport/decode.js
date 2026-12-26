@@ -10,7 +10,9 @@ exports.decodeFrame = decodeFrame;
 exports.decodePolledEvent = decodePolledEvent;
 const trace_model_1 = require("../runtime/trace-model");
 const types_1 = require("../types");
+const is_record_1 = require("./is-record");
 const result_data_1 = require("./result-data");
+const transcript_1 = require("./transcript");
 const EVENT_NAMES = new Set(types_1.COPILOT_EVENT_NAMES);
 const STEP_STATUSES = new Set([
     'pending',
@@ -40,9 +42,6 @@ const STATUS_ALIASES = {
     denied: 'rejected',
     canceled: 'cancelled',
 };
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 function pick(source, keys) {
     for (const key of keys) {
         const value = source[key];
@@ -78,37 +77,12 @@ function asStatus(value, fallback) {
     return STATUS_ALIASES[normalized] ?? fallback;
 }
 function asJsonObject(value) {
-    return isRecord(value) ? value : undefined;
+    return (0, is_record_1.isRecord)(value) ? value : undefined;
 }
 let syntheticStepCounter = 0;
 // Exported so tests can make step ids deterministic.
 function resetSyntheticStepCounter() {
     syntheticStepCounter = 0;
-}
-// A compact summary keeps ordinary trace rows readable. Approval cards separately retain the
-// complete structured object, because approving from truncated text is unsafe.
-function summarizeArguments(value) {
-    if (typeof value === 'string')
-        return value === '' ? undefined : value;
-    if (!isRecord(value))
-        return undefined;
-    const parts = [];
-    for (const [key, entry] of Object.entries(value)) {
-        if (entry === null || entry === undefined)
-            continue;
-        const rendered = typeof entry === 'object'
-            ? Array.isArray(entry)
-                ? `[${entry.length}]`
-                : '{…}'
-            : String(entry);
-        parts.push(`${key}=${rendered}`);
-        if (parts.length === 4)
-            break;
-    }
-    if (parts.length === 0)
-        return undefined;
-    const summary = parts.join(', ');
-    return summary.length > 160 ? `${summary.slice(0, 159)}…` : summary;
 }
 // ml-engine sends call_id on both step_started and step_result for the same tool call, so it is
 // the only key guaranteed stable across the pair. Preferring it is what collapses the two events
@@ -125,7 +99,7 @@ function readStepId(source, nested) {
     return `step-${(syntheticStepCounter += 1)}`;
 }
 function decodeStep(source, fallbackStatus) {
-    const nested = isRecord(source.step) ? source.step : source;
+    const nested = (0, is_record_1.isRecord)(source.step) ? source.step : source;
     const tool = asString(pick(nested, ['tool', 'tool_name', 'toolName', 'name']));
     const id = readStepId(source, nested);
     const step = {
@@ -139,7 +113,7 @@ function decodeStep(source, fallbackStatus) {
     if (tool !== undefined)
         step.tool = tool;
     const rawArguments = pick(nested, ['arguments', 'args', 'parameters']);
-    const argsSummary = summarizeArguments(pick(nested, ['args_summary', 'argsSummary', 'arguments_summary']) ?? rawArguments);
+    const argsSummary = (0, transcript_1.summarizeArguments)(pick(nested, ['args_summary', 'argsSummary', 'arguments_summary']) ?? rawArguments);
     if (argsSummary !== undefined)
         step.argsSummary = argsSummary;
     const completeArguments = asJsonObject(rawArguments);
@@ -215,23 +189,13 @@ function decodeAgentFinished(payload) {
     const durationMs = asNumber(pick(payload, ['duration_ms', 'durationMs']));
     if (durationMs !== undefined)
         event.durationMs = durationMs;
-    const tools = pick(payload, ['tools_used', 'toolsUsed', 'tools']);
-    if (Array.isArray(tools)) {
-        event.toolsUsed = tools.map(asString).filter((name) => name !== undefined);
-    }
-    const responseChars = asNumber(pick(payload, ['response_chars', 'responseChars']));
-    if (responseChars !== undefined)
-        event.responseChars = responseChars;
-    const chartAvailable = pick(payload, ['chart_available', 'chartAvailable']);
-    if (typeof chartAvailable === 'boolean')
-        event.chartAvailable = chartAvailable;
     const finishedAt = asNumber(pick(payload, ['finished_at', 'finishedAt']));
     if (finishedAt !== undefined)
         event.finishedAt = finishedAt;
     return event;
 }
 function decodeUsage(source) {
-    const nested = isRecord(source.usage) ? source.usage : source;
+    const nested = (0, is_record_1.isRecord)(source.usage) ? source.usage : source;
     const usage = {};
     const creditsUsed = asNumber(pick(nested, ['credits_used', 'creditsUsed', 'credits']));
     if (creditsUsed !== undefined)
@@ -283,7 +247,7 @@ function decodeRunSummary(source) {
     return summary;
 }
 function decodeError(source) {
-    const nested = isRecord(source.error) ? source.error : source;
+    const nested = (0, is_record_1.isRecord)(source.error) ? source.error : source;
     const error = {
         message: asString(pick(nested, ['message', 'detail', 'error', 'reason'])) ?? 'The copilot run failed.',
     };
@@ -350,7 +314,7 @@ function toEvent(name, payload) {
             // as lines and never matched against, or turned into, pending steps.
             const raw = pick(payload, ['steps', 'plan', 'items']);
             const list = Array.isArray(raw) ? raw : [];
-            const steps = list.filter(isRecord).map((entry) => decodeStep(entry, 'pending'));
+            const steps = list.filter(is_record_1.isRecord).map((entry) => decodeStep(entry, 'pending'));
             const event = { type: 'plan', steps };
             const lines = list.filter((entry) => typeof entry === 'string');
             if (lines.length > 0)
@@ -432,12 +396,12 @@ function decodeFrame(frame) {
             return null;
         }
     }
-    const payload = isRecord(parsed) ? parsed : { value: parsed };
+    const payload = (0, is_record_1.isRecord)(parsed) ? parsed : { value: parsed };
     const name = resolveEventName(frame, payload);
     if (name === null)
         return null;
     // Backends commonly nest the real payload under `data`, so merge that layer in when present.
-    const merged = isRecord(payload.data) ? { ...payload, ...payload.data } : payload;
+    const merged = (0, is_record_1.isRecord)(payload.data) ? { ...payload, ...payload.data } : payload;
     const event = toEvent(name, merged);
     if (event === null)
         return null;
@@ -445,11 +409,11 @@ function decodeFrame(frame) {
 }
 // Decode a polled JSON event, which arrives already shaped as { event | type, ...payload }.
 function decodePolledEvent(value) {
-    if (!isRecord(value))
+    if (!(0, is_record_1.isRecord)(value))
         return null;
     const name = asString(pick(value, ['event', 'type', 'name'])) ?? '';
     const id = asString(pick(value, ['id', 'event_id', 'eventId', 'cursor', 'seq']));
-    const data = isRecord(value.data) ? { ...value, ...value.data } : value;
+    const data = (0, is_record_1.isRecord)(value.data) ? { ...value, ...value.data } : value;
     return decodeFrame({
         event: name,
         data: JSON.stringify(data),

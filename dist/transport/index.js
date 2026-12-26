@@ -6,29 +6,8 @@ const agentic_transport_1 = require("./agentic-transport");
 const auto_transport_1 = require("./auto-transport");
 const sse_transport_1 = require("./sse-transport");
 function createTransport(config) {
-    const http = {
-        baseUrl: config.baseUrl,
-        ...(config.getAuthToken ? { getAuthToken: config.getAuthToken } : {}),
-        ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {}),
-        ...(config.headers ? { headers: config.headers } : {}),
-    };
-    const streaming = new sse_transport_1.SseTransport({
-        ...http,
-        ...(config.sseEndpoints ? { endpoints: config.sseEndpoints } : {}),
-        ...(config.pollIntervalMs === undefined ? {} : { pollIntervalMs: config.pollIntervalMs }),
-        ...(config.sleepImpl ? { sleepImpl: config.sleepImpl } : {}),
-    });
-    const polling = new agentic_transport_1.AgenticTransport({
-        ...http,
-        ...(config.agenticEndpoints ? { endpoints: config.agenticEndpoints } : {}),
-        ...(config.getIdentity ? { getIdentity: config.getIdentity } : {}),
-        ...(config.maxTokens === undefined ? {} : { maxTokens: config.maxTokens }),
-        ...(config.pollIntervalMs === undefined ? {} : { pollIntervalMs: config.pollIntervalMs }),
-        ...(config.maxPollIntervalMs === undefined
-            ? {}
-            : { maxPollIntervalMs: config.maxPollIntervalMs }),
-        ...(config.sleepImpl ? { sleepImpl: config.sleepImpl } : {}),
-    });
+    const streaming = new sse_transport_1.SseTransport({ ...config, endpoints: config.sseEndpoints });
+    const polling = new agentic_transport_1.AgenticTransport({ ...config, endpoints: config.agenticEndpoints });
     switch (config.transport ?? 'auto') {
         case 'sse':
             return streaming;

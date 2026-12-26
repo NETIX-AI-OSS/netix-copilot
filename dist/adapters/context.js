@@ -25,21 +25,13 @@ function CopilotProvider({ config, adapters, transport, children, }) {
     // turn's scope instead, which keeps this a pure render.
     const [engine] = (0, react_1.useState)(() => new engine_1.CopilotEngine({
         transport: transport ?? (0, transport_1.createTransport)(config),
-        ...(config.teardownGraceMs === undefined
-            ? {}
-            : { teardownGraceMs: config.teardownGraceMs }),
-        ...(config.maxResumeAttempts === undefined
-            ? {}
-            : { maxResumeAttempts: config.maxResumeAttempts }),
-        ...(config.resumeDelayMs === undefined ? {} : { resumeDelayMs: config.resumeDelayMs }),
-        ...(config.logger ? { logger: config.logger } : {}),
-        ...(config.conversationSurface ? { conversationSurface: config.conversationSurface } : {}),
-        ...(config.slowRunThresholdMs === undefined
-            ? {}
-            : { slowRunThresholdMs: config.slowRunThresholdMs }),
-        ...(adapters.onLifecycleEvent === undefined
-            ? {}
-            : { onLifecycleEvent: adapters.onLifecycleEvent }),
+        teardownGraceMs: config.teardownGraceMs,
+        maxResumeAttempts: config.maxResumeAttempts,
+        resumeDelayMs: config.resumeDelayMs,
+        logger: config.logger,
+        conversationSurface: config.conversationSurface,
+        slowRunThresholdMs: config.slowRunThresholdMs,
+        onLifecycleEvent: adapters.onLifecycleEvent,
     }));
     (0, react_1.useEffect)(() => {
         engine.retain();

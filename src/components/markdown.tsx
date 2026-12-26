@@ -9,14 +9,70 @@
 // Everything is built as React elements, so there is no dangerouslySetInnerHTML anywhere and
 // model output cannot inject markup.
 
-import type { ReactNode } from 'react'
-import { Fragment } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import { Fragment, useSyncExternalStore } from 'react'
 
 const INLINE_PATTERN = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]*\]\([^)\s]+\))/g
 const LINK_PATTERN = /^\[([^\]]*)\]\(([^)\s]+)\)$/
 const SAFE_HREF = /^(https?:\/\/|\/|mailto:)/i
 
-export function renderInline(text: string, keyPrefix: string): ReactNode[] {
+// The path, query and hash of a link into this app, or undefined for any other link. Compared by
+// resolved origin, because '//host' and '/\\host' start with a slash and still leave the app. A
+// path that itself starts with '//' is refused too: a router would read it as another host.
+function inAppTarget(href: string): string | undefined {
+  try {
+    const url = new URL(href, window.location.origin)
+    if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return undefined
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return undefined
+  }
+}
+
+const neverChanges = () => () => undefined
+
+interface AnswerLinkProps {
+  href: string
+  label: string
+  onNavigate: ((href: string) => void) | undefined
+}
+
+function AnswerLink({ href, label, onNavigate }: AnswerLinkProps): ReactNode {
+  // False on the server and while hydrating, so both render the same new-tab link. The page origin
+  // is only known in the browser, and React then renders again with it.
+  const inBrowser = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  )
+  const target = onNavigate === undefined || !inBrowser ? undefined : inAppTarget(href)
+  if (onNavigate === undefined || target === undefined) {
+    return (
+      <a href={href} target='_blank' rel='noreferrer noopener'>
+        {label}
+      </a>
+    )
+  }
+  const onClick = (event: MouseEvent) => {
+    // A modified or non-primary click keeps its browser meaning, such as opening a new tab.
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return
+    }
+    event.preventDefault()
+    onNavigate(target)
+  }
+  return (
+    <a href={href} onClick={onClick}>
+      {label}
+    </a>
+  )
+}
+
+export function renderInline(
+  text: string,
+  keyPrefix: string,
+  onNavigate?: (href: string) => void,
+): ReactNode[] {
   const nodes: ReactNode[] = []
   let lastIndex = 0
   let match: RegExpExecArray | null
@@ -34,11 +90,10 @@ export function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(<em key={key}>{token.slice(1, -1)}</em>)
     } else {
       const link = LINK_PATTERN.exec(token)
-      if (link && SAFE_HREF.test(link[2] ?? '')) {
+      const href = link?.[2] ?? ''
+      if (SAFE_HREF.test(href)) {
         nodes.push(
-          <a key={key} href={link[2]} target='_blank' rel='noreferrer noopener'>
-            {link[1] === '' ? link[2] : link[1]}
-          </a>,
+          <AnswerLink key={key} href={href} label={link?.[1] || href} onNavigate={onNavigate} />,
         )
       } else {
         nodes.push(token)
@@ -172,9 +227,13 @@ export function parseBlocks(markdown: string): Block[] {
   return blocks
 }
 
-function renderLines(lines: string[], keyPrefix: string): ReactNode[] {
+function renderLines(
+  lines: string[],
+  keyPrefix: string,
+  onNavigate: ((href: string) => void) | undefined,
+): ReactNode[] {
   return lines.flatMap((line, position) => {
-    const rendered = renderInline(line, `${keyPrefix}-${position}`)
+    const rendered = renderInline(line, `${keyPrefix}-${position}`, onNavigate)
     return position === lines.length - 1
       ? rendered
       : [...rendered, <br key={`${keyPrefix}-br-${position}`} />]
@@ -185,9 +244,12 @@ export interface MarkdownProps {
   text: string
   // Draws the caret after the last character rather than under the last block.
   streaming?: boolean
+  // Receives the path, query and hash of an in-app link on a plain click. Without it every link
+  // opens in a new tab.
+  onNavigate?: (href: string) => void
 }
 
-export function Markdown({ text, streaming = false }: MarkdownProps): ReactNode {
+export function Markdown({ text, streaming = false, onNavigate }: MarkdownProps): ReactNode {
   const blocks = parseBlocks(text)
   const caret = streaming ? <span className='nxcp-caret' aria-hidden='true' /> : null
   if (blocks.length === 0) return caret
@@ -200,7 +262,7 @@ export function Markdown({ text, streaming = false }: MarkdownProps): ReactNode 
             const Tag = (['h1', 'h2', 'h3'] as const)[block.level - 1] ?? 'h3'
             return (
               <Tag key={block.key}>
-                {renderInline(block.text, block.key)}
+                {renderInline(block.text, block.key, onNavigate)}
                 {tail}
               </Tag>
             )
@@ -217,7 +279,7 @@ export function Markdown({ text, streaming = false }: MarkdownProps): ReactNode 
           case 'list': {
             const items = block.items.map((item, position) => (
               <li key={`${block.key}-${position}`}>
-                {renderInline(item, `${block.key}-${position}`)}
+                {renderInline(item, `${block.key}-${position}`, onNavigate)}
                 {position === block.items.length - 1 ? tail : null}
               </li>
             ))
@@ -230,7 +292,7 @@ export function Markdown({ text, streaming = false }: MarkdownProps): ReactNode 
           case 'quote':
             return (
               <blockquote key={block.key}>
-                {renderLines(block.lines, block.key)}
+                {renderLines(block.lines, block.key, onNavigate)}
                 {tail}
               </blockquote>
             )
@@ -244,7 +306,7 @@ export function Markdown({ text, streaming = false }: MarkdownProps): ReactNode 
           default:
             return (
               <p key={block.key}>
-                {renderLines(block.lines, block.key)}
+                {renderLines(block.lines, block.key, onNavigate)}
                 {tail}
               </p>
             )
