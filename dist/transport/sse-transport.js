@@ -110,9 +110,6 @@ class SseTransport {
         const streamUrl = readString(payload, ['stream_url', 'streamUrl']);
         if (streamUrl !== undefined)
             created.streamUrl = streamUrl;
-        const pollUrl = readString(payload, ['poll_url', 'pollUrl', 'events_url']);
-        if (pollUrl !== undefined)
-            created.pollUrl = pollUrl;
         const modelTier = readString(payload, ['model_tier', 'modelTier']);
         if (modelTier === 'base' || modelTier === 'high' || modelTier === 'max') {
             created.modelTier = modelTier;
@@ -321,30 +318,22 @@ class SseTransport {
     // is diffed exactly the way the agentic transport diffs its resource. An event page is still
     // accepted, so a host that points `pollTurn` at one of its own keeps working.
     async consumeByCursorPolling(options) {
-        const base = options.pollUrl ?? (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId: options.turnId });
-        const snapshotResource = options.pollUrl === undefined;
+        const path = (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId: options.turnId });
         const interval = this.config.pollIntervalMs ?? 1000;
-        let cursor = options.lastEventId;
         const snapshotCursor = options.restoredState !== undefined
             ? (0, run_diff_1.restoredRunCursor)(options.restoredState, options.lastEventId)
             : (0, run_diff_1.decodeCursor)(options.lastEventId);
-        let snapshotMode = false;
         let idleRounds = 0;
         while (!options.signal.aborted) {
-            // A run detail takes no cursor query; only an event page is asked to resume from one.
-            const query = cursor === undefined || snapshotMode || snapshotResource
-                ? ''
-                : `?after=${encodeURIComponent(cursor)}`;
-            const payload = await (0, http_1.requestJson)(this.config, `${base}${query}`, { signal: options.signal });
+            const payload = await (0, http_1.requestJson)(this.config, path, {
+                signal: options.signal,
+            });
             const page = payload.events ?? payload.results;
             let emitted = 0;
             let terminal = false;
             if (page === undefined) {
-                snapshotMode = true;
                 for (const enveloped of (0, run_diff_1.diffRunSnapshot)(payload, snapshotCursor, options.turnId)) {
                     emitted += 1;
-                    if (enveloped.id !== undefined)
-                        cursor = enveloped.id;
                     options.onEvent(enveloped);
                 }
                 if ((0, run_diff_1.isTerminalStatus)(payload.status))
@@ -356,13 +345,10 @@ class SseTransport {
                     if (!decoded)
                         continue;
                     emitted += 1;
-                    if (decoded.id !== undefined)
-                        cursor = decoded.id;
                     if ((0, types_1.isTerminalEvent)(decoded))
                         terminal = true;
                     options.onEvent(decoded);
                 }
-                cursor = payload.next_cursor ?? payload.nextCursor ?? payload.cursor ?? cursor;
                 if (terminal || payload.done === true)
                     return;
             }

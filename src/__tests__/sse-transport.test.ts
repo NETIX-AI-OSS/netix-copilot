@@ -197,13 +197,22 @@ describe('SseTransport streaming and fallback', () => {
     ])
     expect((await collect(jsonFallback.transport)).map((e) => e.event.type)).toEqual(['done'])
 
-    const cursorPoll = sseTransport([
-      errorResponse(404),
-      jsonResponse({ events: [{ event: 'message_delta', text: 'a', id: 'c1' }] }),
-      jsonResponse({ events: [{ event: 'done', id: 'c2' }], done: true }),
+    // An event page from a host's own route is read until its terminal event, over several rounds.
+    const eventPages = sseTransport(
+      [
+        errorResponse(404),
+        jsonResponse({ events: [{ event: 'message_delta', text: 'a', id: 'c1' }] }),
+        jsonResponse({ events: [{ event: 'done', id: 'c2' }] }),
+      ],
+      { endpoints: { pollTurn: '/custom/events/{turnId}' } },
+    )
+    expect((await collect(eventPages.transport)).map((e) => e.event.type)).toEqual([
+      'message_delta',
+      'done',
     ])
-    await collect(cursorPoll.transport, { pollUrl: '/custom/events/t1' })
-    expect((cursorPoll.fetchImpl.mock.calls[2] as [string])[0]).toContain('after=c1')
+    for (const call of eventPages.fetchImpl.mock.calls.slice(1)) {
+      expect((call as unknown as [string])[0]).toBe('https://ml.example.com/custom/events/t1')
+    }
 
     const detailFallback = sseTransport([
       errorResponse(404),

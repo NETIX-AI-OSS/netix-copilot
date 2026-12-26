@@ -183,10 +183,9 @@ class CopilotEngine {
         this.patchActiveRun({ turnId: created.turnId });
         this.liveTurnIds.add(created.turnId);
         this.activeStreamUrl = created.streamUrl;
-        this.activePollUrl = created.pollUrl;
         this.activeRestoredState = undefined;
         this.startSlowTimer(created.turnId, token);
-        void this.consume(created.turnId, undefined, created.streamUrl, created.pollUrl, token);
+        void this.consume(created.turnId, undefined, created.streamUrl, token);
         if (cancellationRequested || this.activeRun?.cancellation?.status === 'requested') {
             void this.requestCancellation(created.turnId, token);
         }
@@ -283,7 +282,7 @@ class CopilotEngine {
             if (restored !== undefined && (0, run_store_1.isRunActive)(restored) && restored.turnId !== undefined) {
                 this.activeRestoredState = restored;
                 if (this.snapshot.online) {
-                    void this.consume(restored.turnId, restored.lastEventId, undefined, undefined, token, restored);
+                    void this.consume(restored.turnId, restored.lastEventId, undefined, token, restored);
                 }
                 else {
                     this.patchActiveRun({ status: 'paused', offline: true });
@@ -374,7 +373,7 @@ class CopilotEngine {
         this.listeners.clear();
     }
     // Read the whole run to completion, resuming from the last seen event if the socket drops.
-    async consume(turnId, lastEventId, streamUrl, pollUrl, threadToken = this.threadSeq, restoredState) {
+    async consume(turnId, lastEventId, streamUrl, threadToken = this.threadSeq, restoredState) {
         const controller = new AbortController();
         this.controller = controller;
         let cursor = lastEventId;
@@ -394,7 +393,6 @@ class CopilotEngine {
                     },
                     ...(cursor === undefined ? {} : { lastEventId: cursor }),
                     ...(streamUrl === undefined ? {} : { streamUrl }),
-                    ...(pollUrl === undefined ? {} : { pollUrl }),
                     ...(restoredState === undefined ? {} : { restoredState }),
                     onTransportChange: (name) => {
                         if (threadToken === this.threadSeq && this.snapshot.transport !== name) {
@@ -443,7 +441,7 @@ class CopilotEngine {
         }
         if (run.status === 'paused' && run.turnId !== undefined) {
             this.patchActiveRun({ status: 'streaming', offline: false });
-            void this.consume(run.turnId, run.lastEventId, this.activeStreamUrl, this.activePollUrl, this.threadSeq, this.activeRestoredState);
+            void this.consume(run.turnId, run.lastEventId, this.activeStreamUrl, this.threadSeq, this.activeRestoredState);
         }
     }
     abortActiveRun() {
@@ -452,7 +450,6 @@ class CopilotEngine {
     }
     forgetRunUrls() {
         this.activeStreamUrl = undefined;
-        this.activePollUrl = undefined;
         this.activeRestoredState = undefined;
     }
     delay(ms) {

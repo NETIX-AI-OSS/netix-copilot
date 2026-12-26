@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking
+
+- **`pollUrl` is gone** from `CreatedTurn` and `ConsumeRunOptions`, with the `poll_url` read on
+  create and the `?after=` query that only ran with it. A host with its own poll route sets
+  `sseEndpoints.pollTurn`; that route may still answer with an event page.
+- `AgenticTransport` no longer accepts `conversationSurface`, which it never read.
+
 ### Fixed
 
 - **`conversationSurface` now filters the thread list.** `createTransport` (and so

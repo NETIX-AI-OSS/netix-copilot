@@ -5,7 +5,6 @@ export interface CreatedTurn {
     turnId: string;
     threadId?: string;
     streamUrl?: string;
-    pollUrl?: string;
     modelTier?: ModelTier;
 }
 export interface ConsumeRunOptions {
@@ -14,7 +13,6 @@ export interface ConsumeRunOptions {
     signal: AbortSignal;
     lastEventId?: string;
     streamUrl?: string;
-    pollUrl?: string;
     restoredState?: RunState;
     onTransportChange?: (name: TransportName) => void;
 }

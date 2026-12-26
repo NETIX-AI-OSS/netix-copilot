@@ -129,7 +129,6 @@ export class CopilotEngine {
   private threadSeq = 0
   // Where the server said to read the active run. Kept so a resume tails the URL it handed back.
   private activeStreamUrl: string | undefined
-  private activePollUrl: string | undefined
   private activeRestoredState: RunState | undefined
   private activeSlowHandle: ReturnType<typeof setTimeout> | undefined
   private readonly liveTurnIds = new Set<string>()
@@ -277,10 +276,9 @@ export class CopilotEngine {
     this.patchActiveRun({ turnId: created.turnId })
     this.liveTurnIds.add(created.turnId)
     this.activeStreamUrl = created.streamUrl
-    this.activePollUrl = created.pollUrl
     this.activeRestoredState = undefined
     this.startSlowTimer(created.turnId, token)
-    void this.consume(created.turnId, undefined, created.streamUrl, created.pollUrl, token)
+    void this.consume(created.turnId, undefined, created.streamUrl, token)
     if (cancellationRequested || this.activeRun?.cancellation?.status === 'requested') {
       void this.requestCancellation(created.turnId, token)
     }
@@ -376,14 +374,7 @@ export class CopilotEngine {
       if (restored !== undefined && isRunActive(restored) && restored.turnId !== undefined) {
         this.activeRestoredState = restored
         if (this.snapshot.online) {
-          void this.consume(
-            restored.turnId,
-            restored.lastEventId,
-            undefined,
-            undefined,
-            token,
-            restored,
-          )
+          void this.consume(restored.turnId, restored.lastEventId, undefined, token, restored)
         } else {
           this.patchActiveRun({ status: 'paused', offline: true })
         }
@@ -474,7 +465,6 @@ export class CopilotEngine {
     turnId: string,
     lastEventId: string | undefined,
     streamUrl?: string,
-    pollUrl?: string,
     threadToken = this.threadSeq,
     restoredState?: RunState,
   ): Promise<void> {
@@ -500,7 +490,6 @@ export class CopilotEngine {
           },
           ...(cursor === undefined ? {} : { lastEventId: cursor }),
           ...(streamUrl === undefined ? {} : { streamUrl }),
-          ...(pollUrl === undefined ? {} : { pollUrl }),
           ...(restoredState === undefined ? {} : { restoredState }),
           onTransportChange: (name) => {
             if (threadToken === this.threadSeq && this.snapshot.transport !== name) {
@@ -549,7 +538,6 @@ export class CopilotEngine {
         run.turnId,
         run.lastEventId,
         this.activeStreamUrl,
-        this.activePollUrl,
         this.threadSeq,
         this.activeRestoredState,
       )
@@ -563,7 +551,6 @@ export class CopilotEngine {
 
   private forgetRunUrls(): void {
     this.activeStreamUrl = undefined
-    this.activePollUrl = undefined
     this.activeRestoredState = undefined
   }
 

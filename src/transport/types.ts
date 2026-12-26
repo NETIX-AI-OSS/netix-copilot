@@ -14,7 +14,6 @@ export interface CreatedTurn {
   turnId: string
   threadId?: string
   streamUrl?: string
-  pollUrl?: string
   modelTier?: ModelTier
 }
 
@@ -22,10 +21,9 @@ export interface ConsumeRunOptions {
   turnId: string
   onEvent: (enveloped: EnvelopedEvent) => void
   signal: AbortSignal
-  // Resume cursor. On SSE this becomes the Last-Event-ID header, on polling a query cursor.
+  // Resume cursor. On SSE this becomes the Last-Event-ID header; polling diffs a run snapshot from it.
   lastEventId?: string
   streamUrl?: string
-  pollUrl?: string
   // Restoring an active transcript starts from an authoritative turn snapshot. SSE event ids are
   // not persisted with transcript rows, so transports use this state to seed their poll cursor.
   restoredState?: RunState

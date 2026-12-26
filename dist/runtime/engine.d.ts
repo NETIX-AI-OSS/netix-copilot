@@ -63,7 +63,6 @@ export declare class CopilotEngine {
     private localTurnSeq;
     private threadSeq;
     private activeStreamUrl;
-    private activePollUrl;
     private activeRestoredState;
     private activeSlowHandle;
     private readonly liveTurnIds;
