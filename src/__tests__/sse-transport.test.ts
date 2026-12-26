@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { CopilotEngine } from '../runtime/engine'
+import type { CopilotTransportConfig } from '../transport'
 import { createTransport } from '../transport'
 import { AgenticTransport } from '../transport/agentic-transport'
 import { AutoTransport } from '../transport/auto-transport'
@@ -117,6 +118,31 @@ describe('DEFAULT_SSE_ENDPOINTS', () => {
       threadDetail: '/api/copilot-conversation/{threadId}/',
       threadTurns: '/api/copilot-turn/?conversation={threadId}',
     })
+  })
+})
+
+describe('createTransport thread list filter', () => {
+  async function listedUrl(config: Partial<CopilotTransportConfig>): Promise<string> {
+    const fetchImpl = vi.fn(async () => jsonResponse([]))
+    await createTransport({
+      baseUrl: 'https://ml.example.com',
+      fetchImpl: fetchImpl as never,
+      ...config,
+    }).listThreads()
+    return (fetchImpl.mock.calls[0] as unknown as [string])[0]
+  }
+
+  it.each(['auto', 'sse'] as const)(
+    'asks for the configured surface only, over %s',
+    async (transport) => {
+      expect(await listedUrl({ transport, conversationSurface: 'embed' })).toBe(
+        'https://ml.example.com/api/copilot-conversation/?surface=embed',
+      )
+    },
+  )
+
+  it('asks for every surface when none is configured', async () => {
+    expect(await listedUrl({})).toBe('https://ml.example.com/api/copilot-conversation/')
   })
 })
 

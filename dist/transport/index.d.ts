@@ -11,6 +11,7 @@ export interface CopilotTransportConfig extends HttpConfig {
     pollIntervalMs?: number;
     maxPollIntervalMs?: number;
     sleepImpl?: (ms: number, signal?: AbortSignal) => Promise<void>;
+    conversationSurface?: 'web' | 'mobile' | 'embed' | 'api';
 }
 export declare function createTransport(config: CopilotTransportConfig): CopilotTransport;
 export type { AgenticEndpoints, AgenticIdentity } from './agentic-transport';

@@ -48,7 +48,6 @@ export interface AgenticTransportConfig extends HttpConfig {
   pollIntervalMs?: number
   maxPollIntervalMs?: number
   sleepImpl?: (ms: number, signal?: AbortSignal) => Promise<void>
-  conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

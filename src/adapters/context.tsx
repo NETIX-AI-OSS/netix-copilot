@@ -30,7 +30,6 @@ export interface CopilotConfig extends CopilotTransportConfig {
   maxResumeAttempts?: number
   resumeDelayMs?: number
   logger?: CopilotLogger
-  conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
   // A single privacy-safe event fires when a live run crosses this duration. Defaults to 10 s.
   slowRunThresholdMs?: number
 }

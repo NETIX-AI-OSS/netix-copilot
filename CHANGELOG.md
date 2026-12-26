@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`conversationSurface` now filters the thread list.** `createTransport` (and so
+  `CopilotProvider`) dropped the option, so the history rail listed every surface. A host that sets
+  it now sees only that surface's threads: a `'web'` host stops listing mobile and embedded
+  threads. To list all of them, omit the option; new turns are then recorded as `'web'`.
+
 ## [0.5.0], 2026-09-25
 
 A redesign of every surface toward current coding-agent UIs, and an in-package large view so a
