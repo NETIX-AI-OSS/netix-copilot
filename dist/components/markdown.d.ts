@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-export declare function renderInline(text: string, keyPrefix: string): ReactNode[];
+export declare function renderInline(text: string, keyPrefix: string, onNavigate?: (href: string) => void): ReactNode[];
 interface BlockBase {
     key: string;
 }
@@ -29,6 +29,7 @@ export declare function parseBlocks(markdown: string): Block[];
 export interface MarkdownProps {
     text: string;
     streaming?: boolean;
+    onNavigate?: (href: string) => void;
 }
-export declare function Markdown({ text, streaming }: MarkdownProps): ReactNode;
+export declare function Markdown({ text, streaming, onNavigate }: MarkdownProps): ReactNode;
 export {};

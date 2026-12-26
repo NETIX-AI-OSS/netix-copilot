@@ -160,6 +160,17 @@ describe('MessageView answer body, typography and artifacts', () => {
   })
 })
 
+describe('MessageView links', () => {
+  it('sends an in-app answer link through the onNavigate adapter', () => {
+    const onNavigate = vi.fn()
+    renderWithCopilot(<MessageView turn={turn({ text: 'See [WO 12](/work-orders/12).' })} />, {
+      adapters: { onNavigate },
+    })
+    fireEvent.click(screen.getByRole('link', { name: 'WO 12' }))
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/work-orders/12')
+  })
+})
+
 describe('CSV export', () => {
   const createObjectURL = vi.fn(() => 'blob:copilot')
   const click = vi.fn()

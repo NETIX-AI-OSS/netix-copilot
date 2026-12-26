@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `CopilotProvider`) dropped the option, so the history rail listed every surface. A host that sets
   it now sees only that surface's threads: a `'web'` host stops listing mobile and embedded
   threads. To list all of them, omit the option; new turns are then recorded as `'web'`.
+- **The `onNavigate` adapter is now called.** A plain click on a same-origin link in an answer
+  calls it with the path, query and hash instead of opening a new tab. Modified clicks and other
+  links keep their browser behaviour, and a host `renderMarkdown` still owns its links. `Markdown`
+  and `renderInline` accept the same optional callback.
 
 ## [0.5.0], 2026-09-25
 

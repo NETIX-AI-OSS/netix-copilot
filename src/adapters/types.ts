@@ -150,7 +150,8 @@ export interface CopilotAdapters {
   renderMarkdown?: (markdown: string, context: CopilotMarkdownRenderContext) => ReactNode
   // Last chance to change what goes on the wire. The transcript keeps what the user typed.
   transformPrompt?: CopilotPromptTransform
-  // Called when the assistant offers a link into the host app.
+  // Called on a plain click on an answer link into the host app, with its path, query and hash.
+  // Other links open in a new tab. A host `renderMarkdown` handles its own links.
   onNavigate?: (href: string) => void
   // Route the SDK's small confirmations (copied, exported, deleted) through the host's toaster.
   // Without it the SDK shows its own bottom-centre pill.
