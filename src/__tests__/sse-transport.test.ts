@@ -141,6 +141,32 @@ describe('createTransport thread list filter', () => {
     },
   )
 
+  it.each(['agentic', 'auto'] as const)(
+    'filters the poll contract rows itself, over %s',
+    async (transport) => {
+      const created = jsonResponse({ id: 9 }, 201)
+      const rows = [
+        { id: 1, conversation_surface: 'web' },
+        { id: 2, conversation_surface: 'embed' },
+      ]
+      // Only the poll contract is deployed, so 'auto' degrades on its first send.
+      const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+        if (!url.includes('/api/agentic-ml-request/')) return errorResponse(404)
+        return init?.method === 'POST' ? created : jsonResponse(rows)
+      })
+      const chosen = createTransport({
+        baseUrl: 'https://ml.example.com',
+        fetchImpl: fetchImpl as never,
+        getIdentity: () => ({ organizationId: 7, userId: 42 }),
+        transport,
+        conversationSurface: 'embed',
+      })
+      await chosen.createTurn({ prompt: 'hi' })
+      expect(chosen.name).toBe('agentic')
+      expect((await chosen.listThreads()).map((thread) => thread.id)).toEqual(['2'])
+    },
+  )
+
   it('asks for every surface when none is configured', async () => {
     expect(await listedUrl({})).toBe('https://ml.example.com/api/copilot-conversation/')
   })

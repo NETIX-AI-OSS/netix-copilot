@@ -94,7 +94,15 @@ class AgenticTransport {
             : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(is_record_1.isRecord).map((row) => {
+        // The collection has no surface filter, so the rows it returned are filtered here. A row without
+        // the field is kept: a deployment that does not report surfaces would otherwise list nothing.
+        const surface = this.config.conversationSurface;
+        const shown = rows
+            .filter(is_record_1.isRecord)
+            .filter((row) => surface === undefined ||
+            typeof row.conversation_surface !== 'string' ||
+            row.conversation_surface === surface);
+        return shown.map((row) => {
             const id = row.id === undefined ? '' : String(row.id);
             const prompt = typeof row.prompt_text === 'string' ? row.prompt_text : '';
             const updatedRaw = typeof row.updated_on === 'string' ? row.updated_on : undefined;

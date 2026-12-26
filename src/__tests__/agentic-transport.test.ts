@@ -346,6 +346,20 @@ describe('AgenticTransport threads and unsupported operations', () => {
     await expect(transport.listThreads()).rejects.toThrow(/status 500/)
   })
 
+  it('lists only the configured surface, keeping rows that do not say which one they are', async () => {
+    const rows = [
+      { id: 1, prompt_text: 'web', conversation_surface: 'web' },
+      { id: 2, prompt_text: 'embed', conversation_surface: 'embed' },
+      { id: 3, prompt_text: 'unknown' },
+    ]
+    const ids = async (overrides = {}) =>
+      (await transportWith([jsonResponse(rows)], overrides).transport.listThreads()).map(
+        (thread) => thread.id,
+      )
+    expect(await ids({ conversationSurface: 'embed' })).toEqual(['2', '3'])
+    expect(await ids()).toEqual(['1', '2', '3'])
+  })
+
   it('rejects unsupported cancel/approval and exposes no thread mutations', async () => {
     const { transport, fetchImpl } = transportWith([])
     await expect(transport.cancelTurn('1')).rejects.toThrow(/cannot stop the server-side run/)

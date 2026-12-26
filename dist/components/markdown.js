@@ -12,8 +12,6 @@ const SAFE_HREF = /^(https?:\/\/|\/|mailto:)/i;
 // resolved origin, because '//host' and '/\\host' start with a slash and still leave the app. A
 // path that itself starts with '//' is refused too: a router would read it as another host.
 function inAppTarget(href) {
-    if (typeof window === 'undefined')
-        return undefined;
     try {
         const url = new URL(href, window.location.origin);
         if (url.origin !== window.location.origin || url.pathname.startsWith('//'))
@@ -24,10 +22,14 @@ function inAppTarget(href) {
         return undefined;
     }
 }
-function renderLink(href, label, key, onNavigate) {
-    const target = onNavigate === undefined ? undefined : inAppTarget(href);
+const neverChanges = () => () => undefined;
+function AnswerLink({ href, label, onNavigate }) {
+    // False on the server and while hydrating, so both render the same new-tab link. The page origin
+    // is only known in the browser, and React then renders again with it.
+    const inBrowser = (0, react_1.useSyncExternalStore)(neverChanges, () => true, () => false);
+    const target = onNavigate === undefined || !inBrowser ? undefined : inAppTarget(href);
     if (onNavigate === undefined || target === undefined) {
-        return ((0, jsx_runtime_1.jsx)("a", { href: href, target: '_blank', rel: 'noreferrer noopener', children: label }, key));
+        return ((0, jsx_runtime_1.jsx)("a", { href: href, target: '_blank', rel: 'noreferrer noopener', children: label }));
     }
     const onClick = (event) => {
         // A modified or non-primary click keeps its browser meaning, such as opening a new tab.
@@ -37,7 +39,7 @@ function renderLink(href, label, key, onNavigate) {
         event.preventDefault();
         onNavigate(target);
     };
-    return ((0, jsx_runtime_1.jsx)("a", { href: href, onClick: onClick, children: label }, key));
+    return ((0, jsx_runtime_1.jsx)("a", { href: href, onClick: onClick, children: label }));
 }
 function renderInline(text, keyPrefix, onNavigate) {
     const nodes = [];
@@ -62,7 +64,7 @@ function renderInline(text, keyPrefix, onNavigate) {
             const link = LINK_PATTERN.exec(token);
             const href = link?.[2] ?? '';
             if (SAFE_HREF.test(href)) {
-                nodes.push(renderLink(href, link?.[1] || href, key, onNavigate));
+                nodes.push((0, jsx_runtime_1.jsx)(AnswerLink, { href: href, label: link?.[1] || href, onNavigate: onNavigate }, key));
             }
             else {
                 nodes.push(token);

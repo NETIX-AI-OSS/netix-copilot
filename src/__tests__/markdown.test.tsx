@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Markdown, parseBlocks } from '../components/markdown'
@@ -132,6 +133,28 @@ describe('Markdown onNavigate', () => {
     expect(link.getAttribute('rel')).toBe('noreferrer noopener')
     expect(handles()).toBe(false)
     expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it('hydrates server markup without a mismatch, then handles the in-app link', () => {
+    const onNavigate = vi.fn()
+    const answer = <Markdown text='[go](/work-orders/12)' onNavigate={onNavigate} />
+    const container = document.createElement('div')
+    vi.stubGlobal('window', undefined)
+    try {
+      container.innerHTML = renderToString(answer)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    document.body.append(container)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(answer, { container, hydrate: true })
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+
+    const link = screen.getByRole('link', { name: 'go' })
+    expect(link.getAttribute('target')).toBeNull()
+    fireEvent.click(link)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/work-orders/12')
   })
 
   it('opens an in-app link in a new tab when the host gives no callback', () => {

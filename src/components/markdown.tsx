@@ -10,7 +10,7 @@
 // model output cannot inject markup.
 
 import type { MouseEvent, ReactNode } from 'react'
-import { Fragment } from 'react'
+import { Fragment, useSyncExternalStore } from 'react'
 
 const INLINE_PATTERN = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]*\]\([^)\s]+\))/g
 const LINK_PATTERN = /^\[([^\]]*)\]\(([^)\s]+)\)$/
@@ -20,7 +20,6 @@ const SAFE_HREF = /^(https?:\/\/|\/|mailto:)/i
 // resolved origin, because '//host' and '/\\host' start with a slash and still leave the app. A
 // path that itself starts with '//' is refused too: a router would read it as another host.
 function inAppTarget(href: string): string | undefined {
-  if (typeof window === 'undefined') return undefined
   try {
     const url = new URL(href, window.location.origin)
     if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return undefined
@@ -30,16 +29,26 @@ function inAppTarget(href: string): string | undefined {
   }
 }
 
-function renderLink(
-  href: string,
-  label: string,
-  key: string,
-  onNavigate: ((href: string) => void) | undefined,
-): ReactNode {
-  const target = onNavigate === undefined ? undefined : inAppTarget(href)
+const neverChanges = () => () => undefined
+
+interface AnswerLinkProps {
+  href: string
+  label: string
+  onNavigate: ((href: string) => void) | undefined
+}
+
+function AnswerLink({ href, label, onNavigate }: AnswerLinkProps): ReactNode {
+  // False on the server and while hydrating, so both render the same new-tab link. The page origin
+  // is only known in the browser, and React then renders again with it.
+  const inBrowser = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  )
+  const target = onNavigate === undefined || !inBrowser ? undefined : inAppTarget(href)
   if (onNavigate === undefined || target === undefined) {
     return (
-      <a key={key} href={href} target='_blank' rel='noreferrer noopener'>
+      <a href={href} target='_blank' rel='noreferrer noopener'>
         {label}
       </a>
     )
@@ -53,7 +62,7 @@ function renderLink(
     onNavigate(target)
   }
   return (
-    <a key={key} href={href} onClick={onClick}>
+    <a href={href} onClick={onClick}>
       {label}
     </a>
   )
@@ -83,7 +92,9 @@ export function renderInline(
       const link = LINK_PATTERN.exec(token)
       const href = link?.[2] ?? ''
       if (SAFE_HREF.test(href)) {
-        nodes.push(renderLink(href, link?.[1] || href, key, onNavigate))
+        nodes.push(
+          <AnswerLink key={key} href={href} label={link?.[1] || href} onNavigate={onNavigate} />,
+        )
       } else {
         nodes.push(token)
       }

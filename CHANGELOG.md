@@ -10,7 +10,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`pollUrl` is gone** from `CreatedTurn` and `ConsumeRunOptions`, with the `poll_url` read on
   create and the `?after=` query that only ran with it. A host with its own poll route sets
   `sseEndpoints.pollTurn`; that route may still answer with an event page.
-- `AgenticTransport` no longer accepts `conversationSurface`, which it never read.
 - Removed because nothing read them:
   - `toolsUsed`, `responseChars` and `chartAvailable` on `AgentFinishedEvent`. The wire may keep
     sending them; the decoder ignores them.
@@ -30,11 +29,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`conversationSurface` now filters the thread list.** `createTransport` (and so
   `CopilotProvider`) dropped the option, so the history rail listed every surface. A host that sets
   it now sees only that surface's threads: a `'web'` host stops listing mobile and embedded
-  threads. To list all of them, omit the option; new turns are then recorded as `'web'`.
+  threads. To list all of them, omit the option; new turns are then recorded as `'web'`. The agentic
+  contract has no surface filter, so `AgenticTransport` filters the rows it receives and keeps rows
+  that do not report a surface.
 - **The `onNavigate` adapter is now called.** A plain click on a same-origin link in an answer
   calls it with the path, query and hash instead of opening a new tab. Modified clicks and other
   links keep their browser behaviour, and a host `renderMarkdown` still owns its links. `Markdown`
-  and `renderInline` accept the same optional callback.
+  and `renderInline` accept the same optional callback. Server-rendered links open a new tab until
+  the page has hydrated.
 - **The `shadow` theme token applies again.** It set a variable no rule read. It now sets the
   `elev3` elevation, also through `hostVariableTheme`, unless `elev3` is given too.
 
