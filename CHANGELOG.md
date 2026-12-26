@@ -15,6 +15,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   calls it with the path, query and hash instead of opening a new tab. Modified clicks and other
   links keep their browser behaviour, and a host `renderMarkdown` still owns its links. `Markdown`
   and `renderInline` accept the same optional callback.
+- **The `shadow` theme token applies again.** It set a variable no rule read. It now sets the
+  `elev3` elevation, also through `hostVariableTheme`, unless `elev3` is given too.
 
 ## [0.5.0], 2026-09-25
 

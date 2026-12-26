@@ -7,6 +7,7 @@ import {
   useCopilotRegenerate,
   useCopilotRun,
 } from '../adapters/context'
+import type { CopilotThemeTokens } from '../adapters/types'
 import { buildScope, resolveCopilotPrompt } from '../adapters/types'
 import { copilotDeepLink } from '../adapters/url'
 import { CopilotHttpError, isResourceError, joinUrl, requestJson } from '../transport/http'
@@ -193,6 +194,18 @@ describe('i18n, theme, url, z-index and tier metadata', () => {
     expect(theme.surface).toBe('var(--card, #ffffff)')
     expect(theme.domainCafm).toBe('var(--brand-cafm)')
     expect(theme.colorScheme).toBeUndefined()
+  })
+
+  it('paints the dock elevation from shadow unless elev3 is given', () => {
+    const elevation = (theme: CopilotThemeTokens) =>
+      (themeToCssVars(theme) as Record<string, string>)['--nxcp-elev-3']
+    expect(elevation({ shadow: 'none' })).toBe('none')
+    expect(elevation({ elev3: 'inset 0 0 0 1px red', shadow: 'none' })).toBe('inset 0 0 0 1px red')
+    expect(elevation(hostVariableTheme({ shadow: 'none' }))).toBe('none')
+    expect(elevation(hostVariableTheme({ shadow: 'none', elev3: '0 0 1px red' }))).toBe(
+      '0 0 1px red',
+    )
+    expect(elevation(hostVariableTheme())).toContain('var(--elev-3,')
   })
 
   it('builds deep links, orders z-index layers safely and resolves model tier metadata', () => {

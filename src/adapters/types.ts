@@ -99,8 +99,9 @@ export interface CopilotThemeTokens {
   radiusPill?: string
   fontFamily?: string
   monoFontFamily?: string
-  // `shadow` remains the dock elevation; `elev1..3` are the finer scale (dark hosts pass inset
-  // borders here instead of shadows, as the NETIX tokens do).
+  // `shadow` is the older name for `elev3`, the dock elevation, and applies when `elev3` is unset.
+  // `elev1..3` are the finer scale (dark hosts pass inset borders here instead of shadows, as the
+  // NETIX tokens do).
   shadow?: string
   elev1?: string
   elev2?: string
