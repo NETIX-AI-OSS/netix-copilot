@@ -27,3 +27,4 @@ export interface RequestOptions {
 }
 export declare function request(config: HttpConfig, path: string, options?: RequestOptions): Promise<Response>;
 export declare function requestJson<T>(config: HttpConfig, path: string, options?: RequestOptions): Promise<T>;
+export declare function readOrEmpty<T>(config: HttpConfig, path: string, signal?: AbortSignal): Promise<T | undefined>;

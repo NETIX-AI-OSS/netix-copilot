@@ -10,9 +10,11 @@ import {
   CopilotHttpError,
   isRouteMissing,
   joinUrl,
+  readOrEmpty,
   request,
   requestJson,
 } from './http'
+import { isRecord } from './is-record'
 import type { RunSnapshot } from './run-diff'
 import { decodeCursor, diffRunSnapshot, isTerminalStatus, restoredRunCursor } from './run-diff'
 import { readSseStream, SseParser } from './sse'
@@ -69,10 +71,6 @@ interface CursorPollResponse {
   events?: unknown[]
   results?: unknown[]
   done?: boolean
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function readString(source: Record<string, unknown>, keys: string[]): string | undefined {
@@ -186,7 +184,7 @@ export class SseTransport implements CopilotTransport {
     const path = fillTemplate(this.endpoints.threadTurns, {
       threadId: encodeURIComponent(threadId),
     })
-    const payload = await this.readOrEmpty<unknown>(path, signal)
+    const payload = await readOrEmpty<unknown>(this.config, path, signal)
     const rows = Array.isArray(payload)
       ? payload
       : isRecord(payload) && Array.isArray(payload.results)
@@ -196,7 +194,7 @@ export class SseTransport implements CopilotTransport {
   }
 
   async fetchThreadAccess(threadId: string, signal?: AbortSignal): Promise<{ readOnly: boolean }> {
-    const payload = await this.readOrEmpty<unknown>(this.threadPath(threadId), signal)
+    const payload = await readOrEmpty<unknown>(this.config, this.threadPath(threadId), signal)
     return { readOnly: isRecord(payload) && payload.read_only === true }
   }
 
@@ -206,7 +204,7 @@ export class SseTransport implements CopilotTransport {
     const path = surface
       ? `${this.endpoints.threads}${separator}surface=${encodeURIComponent(surface)}`
       : this.endpoints.threads
-    const payload = await this.readOrEmpty<unknown>(path, signal)
+    const payload = await readOrEmpty<unknown>(this.config, path, signal)
     const rows = Array.isArray(payload)
       ? payload
       : isRecord(payload) && Array.isArray(payload.results)
@@ -243,17 +241,6 @@ export class SseTransport implements CopilotTransport {
 
   private threadPath(threadId: string): string {
     return fillTemplate(this.endpoints.threadDetail, { threadId: encodeURIComponent(threadId) })
-  }
-
-  // A thread read that 404s means this cluster serves no thread store, which is an empty
-  // history rather than a failure. The dock is mounted on every route, so it must not throw.
-  private async readOrEmpty<T>(path: string, signal?: AbortSignal): Promise<T | undefined> {
-    try {
-      return await requestJson<T>(this.config, path, { ...(signal ? { signal } : {}) })
-    } catch (error) {
-      if (isRouteMissing(error)) return undefined
-      throw error
-    }
   }
 
   // Whether this cluster serves the copilot contract, asked of a route that takes no arguments and

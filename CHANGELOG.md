@@ -20,6 +20,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `setFallbackNotify`. Supply `adapters.notify` instead.
   - The strings `copilot.composer.hint`, `copilot.trace.expand` and `copilot.trace.collapse`.
 
+### Changed
+
+- A live step's argument summary is cut at the same length as one restored from history, two
+  characters earlier than before.
+
 ### Fixed
 
 - **`conversationSurface` now filters the thread list.** `createTransport` (and so

@@ -2,6 +2,7 @@
 // Shared, because two ml-engine resources answer with the same columns: AgenticMLRequest and ConversationTurn.
 
 import type { EnvelopedEvent, JsonObject, RunState } from '../types'
+import { isRecord } from './is-record'
 import type { CopilotRunRow } from './transcript'
 import {
   AGENTIC_STATUS,
@@ -100,10 +101,6 @@ export function isTerminalStatus(status: number | undefined): boolean {
     status === AGENTIC_STATUS.ERRORED ||
     status === AGENTIC_STATUS.CANCELLED
   )
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function commonPrefixLength(a: string, b: string): number {

@@ -137,3 +137,18 @@ export async function requestJson<T>(
   if (text.trim() === '') return {} as T
   return JSON.parse(text) as T
 }
+
+// A thread read that 404s means this cluster serves no thread store, which is an empty
+// history rather than a failure. The dock is mounted on every route, so it must not throw.
+export async function readOrEmpty<T>(
+  config: HttpConfig,
+  path: string,
+  signal?: AbortSignal,
+): Promise<T | undefined> {
+  try {
+    return await requestJson<T>(config, path, { ...(signal ? { signal } : {}) })
+  } catch (error) {
+    if (isRouteMissing(error)) return undefined
+    throw error
+  }
+}

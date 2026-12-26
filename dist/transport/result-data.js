@@ -8,10 +8,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.normalizeResultData = normalizeResultData;
 exports.formatResultCell = formatResultCell;
+const is_record_1 = require("./is-record");
 const MAX_COLUMNS = 40;
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 // ml-engine stores result_data as JSON text on some rows and as real JSON on others.
 function parseMaybeJson(value) {
     if (typeof value !== 'string')
@@ -39,7 +37,7 @@ function asColumns(value) {
 function deriveColumns(rows) {
     const seen = [];
     for (const row of rows) {
-        if (!isRecord(row))
+        if (!(0, is_record_1.isRecord)(row))
             continue;
         for (const key of Object.keys(row)) {
             if (!seen.includes(key))
@@ -51,7 +49,7 @@ function deriveColumns(rows) {
     return seen;
 }
 function toRow(entry, columns) {
-    if (isRecord(entry))
+    if ((0, is_record_1.isRecord)(entry))
         return entry;
     // A positional row lines up with the declared columns; a bare value becomes a one-column row.
     if (Array.isArray(entry)) {
@@ -81,7 +79,7 @@ function normalizeResultData(value) {
             return undefined;
         return buildRows(parsed, undefined);
     }
-    if (isRecord(parsed)) {
+    if ((0, is_record_1.isRecord)(parsed)) {
         const declared = asColumns(parsed.columns);
         const list = parsed.data ?? parsed.rows ?? parsed.records ?? parsed.results;
         if (Array.isArray(list)) {

@@ -5,6 +5,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AgenticTransport = exports.DEFAULT_AGENTIC_ENDPOINTS = exports.AGENTIC_STATUS = exports.encodeCursor = exports.decodeCursor = void 0;
 const http_1 = require("./http");
+const is_record_1 = require("./is-record");
 const run_diff_1 = require("./run-diff");
 const transcript_1 = require("./transcript");
 const types_1 = require("./types");
@@ -18,9 +19,6 @@ exports.DEFAULT_AGENTIC_ENDPOINTS = {
     detail: '/api/agentic-ml-request/{turnId}/',
     reply: '/api/agentic-ml-request/{turnId}/reply/',
 };
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 class AgenticTransport {
     constructor(config) {
         this.name = 'agentic';
@@ -84,31 +82,19 @@ class AgenticTransport {
     // resource, rebuilt into the turns the message view already knows how to render.
     async fetchThread(threadId, signal) {
         const path = (0, types_1.fillTemplate)(this.endpoints.detail, { turnId: encodeURIComponent(threadId) });
-        const snapshot = await this.readOrEmpty(path, signal);
+        const snapshot = await (0, http_1.readOrEmpty)(this.config, path, signal);
         if (snapshot === undefined)
             return [];
         return (0, transcript_1.transcriptFromRequest)(snapshot, threadId);
     }
-    // A thread read that 404s means this cluster serves no thread store, which is an empty
-    // history rather than a failure. The dock is mounted on every route, so it must not throw.
-    async readOrEmpty(path, signal) {
-        try {
-            return await (0, http_1.requestJson)(this.config, path, { ...(signal ? { signal } : {}) });
-        }
-        catch (error) {
-            if ((0, http_1.isRouteMissing)(error))
-                return undefined;
-            throw error;
-        }
-    }
     async listThreads(signal) {
-        const payload = await this.readOrEmpty(this.endpoints.collection, signal);
+        const payload = await (0, http_1.readOrEmpty)(this.config, this.endpoints.collection, signal);
         const rows = Array.isArray(payload)
             ? payload
-            : isRecord(payload) && Array.isArray(payload.results)
+            : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(isRecord).map((row) => {
+        return rows.filter(is_record_1.isRecord).map((row) => {
             const id = row.id === undefined ? '' : String(row.id);
             const prompt = typeof row.prompt_text === 'string' ? row.prompt_text : '';
             const updatedRaw = typeof row.updated_on === 'string' ? row.updated_on : undefined;

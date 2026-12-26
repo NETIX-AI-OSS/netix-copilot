@@ -6,12 +6,9 @@
 // know that, so this collapses all of it to { columns, rows } and keeps the original under `raw`.
 
 import type { CopilotResultData, JsonObject, JsonValue } from '../types'
+import { isRecord } from './is-record'
 
 const MAX_COLUMNS = 40
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 // ml-engine stores result_data as JSON text on some rows and as real JSON on others.
 function parseMaybeJson(value: unknown): unknown {

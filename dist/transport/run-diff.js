@@ -8,6 +8,7 @@ exports.cursorFromRunState = cursorFromRunState;
 exports.restoredRunCursor = restoredRunCursor;
 exports.isTerminalStatus = isTerminalStatus;
 exports.diffRunSnapshot = diffRunSnapshot;
+const is_record_1 = require("./is-record");
 const transcript_1 = require("./transcript");
 const CURSOR_PREFIX = 'agentic';
 function encodeCursor(cursor) {
@@ -75,9 +76,6 @@ function isTerminalStatus(status) {
         status === transcript_1.AGENTIC_STATUS.ERRORED ||
         status === transcript_1.AGENTIC_STATUS.CANCELLED);
 }
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 function commonPrefixLength(a, b) {
     const limit = Math.min(a.length, b.length);
     let index = 0;
@@ -126,7 +124,7 @@ function diffRunSnapshot(snapshot, cursor, turnId) {
     // the same way a stored row rebuilds.
     for (let index = cursor.logCount; index < log.length; index += 1) {
         const entry = log[index];
-        if (!isRecord(entry))
+        if (!(0, is_record_1.isRecord)(entry))
             continue;
         const planned = (0, transcript_1.readPlanOutput)(entry);
         if (planned !== undefined) {
@@ -147,7 +145,7 @@ function diffRunSnapshot(snapshot, cursor, turnId) {
     }
     if (!cursor.chartEmitted &&
         snapshot.chart_available === true &&
-        isRecord(snapshot.chart_config)) {
+        (0, is_record_1.isRecord)(snapshot.chart_config)) {
         if (Object.keys(snapshot.chart_config).length > 0) {
             cursor.chartEmitted = true;
             emit({ type: 'chart', option: snapshot.chart_config });

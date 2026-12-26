@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { decodeFrame, decodePolledEvent, resetSyntheticStepCounter } from '../transport/decode'
+import { logSteps } from '../transport/transcript'
 
 const frame = (event: string, data: unknown, id?: string) => ({
   event,
@@ -226,6 +227,13 @@ describe('decodeFrame', () => {
         arguments: { asset_id: 17, tags: [1, 2], nested: {} },
       },
     })
+
+    // A live step and the same step restored from history cut a long argument at the same place.
+    const args = { query: 'x'.repeat(300) }
+    const live = decodeFrame(frame('step_result', { call_id: 'q1', tool: 'sql', arguments: args }))
+    const restored = logSteps({ call_id: 'q1', tool: 'sql', arguments: args }, 0)[0]
+    expect(restored?.argsSummary).toHaveLength(158)
+    expect(live?.event).toMatchObject({ step: { argsSummary: restored?.argsSummary } })
 
     // Nested step wrapper, call_*_agent kind tagging, duration seconds conversion, approval expiry.
     expect(

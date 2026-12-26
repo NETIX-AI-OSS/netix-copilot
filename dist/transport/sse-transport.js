@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SseTransport = exports.DEFAULT_SSE_ENDPOINTS = void 0;
 const decode_1 = require("./decode");
 const http_1 = require("./http");
+const is_record_1 = require("./is-record");
 const run_diff_1 = require("./run-diff");
 const sse_1 = require("./sse");
 const transcript_1 = require("./transcript");
@@ -21,9 +22,6 @@ exports.DEFAULT_SSE_ENDPOINTS = {
     threadDetail: '/api/copilot-conversation/{threadId}/',
     threadTurns: '/api/copilot-turn/?conversation={threadId}',
 };
-function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 function readString(source, keys) {
     for (const key of keys) {
         const value = source[key];
@@ -98,7 +96,7 @@ class SseTransport {
             headers: { 'Idempotency-Key': input.idempotencyKey ?? (0, types_1.newIdempotencyKey)() },
             ...(signal ? { signal } : {}),
         });
-        if (!isRecord(payload))
+        if (!(0, is_record_1.isRecord)(payload))
             throw new Error('Copilot create-turn returned an unexpected payload.');
         const turnId = readString(payload, ['turn_id', 'turnId', 'id', 'run_id']);
         if (turnId === undefined)
@@ -136,17 +134,17 @@ class SseTransport {
         const path = (0, types_1.fillTemplate)(this.endpoints.threadTurns, {
             threadId: encodeURIComponent(threadId),
         });
-        const payload = await this.readOrEmpty(path, signal);
+        const payload = await (0, http_1.readOrEmpty)(this.config, path, signal);
         const rows = Array.isArray(payload)
             ? payload
-            : isRecord(payload) && Array.isArray(payload.results)
+            : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(isRecord).map((row, index) => (0, transcript_1.turnFromRow)(row, threadId, index));
+        return rows.filter(is_record_1.isRecord).map((row, index) => (0, transcript_1.turnFromRow)(row, threadId, index));
     }
     async fetchThreadAccess(threadId, signal) {
-        const payload = await this.readOrEmpty(this.threadPath(threadId), signal);
-        return { readOnly: isRecord(payload) && payload.read_only === true };
+        const payload = await (0, http_1.readOrEmpty)(this.config, this.threadPath(threadId), signal);
+        return { readOnly: (0, is_record_1.isRecord)(payload) && payload.read_only === true };
     }
     async listThreads(signal) {
         const separator = this.endpoints.threads.includes('?') ? '&' : '?';
@@ -154,13 +152,13 @@ class SseTransport {
         const path = surface
             ? `${this.endpoints.threads}${separator}surface=${encodeURIComponent(surface)}`
             : this.endpoints.threads;
-        const payload = await this.readOrEmpty(path, signal);
+        const payload = await (0, http_1.readOrEmpty)(this.config, path, signal);
         const rows = Array.isArray(payload)
             ? payload
-            : isRecord(payload) && Array.isArray(payload.results)
+            : (0, is_record_1.isRecord)(payload) && Array.isArray(payload.results)
                 ? payload.results
                 : [];
-        return rows.filter(isRecord).map(threadFromRow);
+        return rows.filter(is_record_1.isRecord).map(threadFromRow);
     }
     // Rename or pin a conversation. ConversationSerializer exposes `title` and `is_pinned` as its
     // writable fields and answers with the whole row, which is what the rail shows next.
@@ -175,7 +173,7 @@ class SseTransport {
             body,
             ...(signal ? { signal } : {}),
         });
-        if (!isRecord(payload))
+        if (!(0, is_record_1.isRecord)(payload))
             throw new Error('Copilot thread update returned an unexpected payload.');
         return threadFromRow(payload);
     }
@@ -187,18 +185,6 @@ class SseTransport {
     }
     threadPath(threadId) {
         return (0, types_1.fillTemplate)(this.endpoints.threadDetail, { threadId: encodeURIComponent(threadId) });
-    }
-    // A thread read that 404s means this cluster serves no thread store, which is an empty
-    // history rather than a failure. The dock is mounted on every route, so it must not throw.
-    async readOrEmpty(path, signal) {
-        try {
-            return await (0, http_1.requestJson)(this.config, path, { ...(signal ? { signal } : {}) });
-        }
-        catch (error) {
-            if ((0, http_1.isRouteMissing)(error))
-                return undefined;
-            throw error;
-        }
     }
     // Whether this cluster serves the copilot contract, asked of a route that takes no arguments and
     // so cannot answer about a resource. A missing route here is the one reply that proves absence;
@@ -308,7 +294,7 @@ class SseTransport {
         const path = (0, types_1.fillTemplate)(this.endpoints.pollTurn, { turnId });
         try {
             const payload = await (0, http_1.requestJson)(this.config, path, { signal });
-            return isRecord(payload) ? payload : undefined;
+            return (0, is_record_1.isRecord)(payload) ? payload : undefined;
         }
         catch {
             return undefined;

@@ -4,7 +4,8 @@
 
 import type { CopilotThread, JsonObject, SendTurnInput } from '../types'
 import type { HttpConfig } from './http'
-import { isRouteMissing, request, requestJson } from './http'
+import { readOrEmpty, request, requestJson } from './http'
+import { isRecord } from './is-record'
 import type { RunSnapshot } from './run-diff'
 import { decodeCursor, diffRunSnapshot, isTerminalStatus, restoredRunCursor } from './run-diff'
 import { transcriptFromRequest } from './transcript'
@@ -48,10 +49,6 @@ export interface AgenticTransportConfig extends HttpConfig {
   pollIntervalMs?: number
   maxPollIntervalMs?: number
   sleepImpl?: (ms: number, signal?: AbortSignal) => Promise<void>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export class AgenticTransport implements CopilotTransport {
@@ -132,24 +129,13 @@ export class AgenticTransport implements CopilotTransport {
   // resource, rebuilt into the turns the message view already knows how to render.
   async fetchThread(threadId: string, signal?: AbortSignal): Promise<CopilotTranscriptTurn[]> {
     const path = fillTemplate(this.endpoints.detail, { turnId: encodeURIComponent(threadId) })
-    const snapshot = await this.readOrEmpty<RunSnapshot>(path, signal)
+    const snapshot = await readOrEmpty<RunSnapshot>(this.config, path, signal)
     if (snapshot === undefined) return []
     return transcriptFromRequest(snapshot, threadId)
   }
 
-  // A thread read that 404s means this cluster serves no thread store, which is an empty
-  // history rather than a failure. The dock is mounted on every route, so it must not throw.
-  private async readOrEmpty<T>(path: string, signal?: AbortSignal): Promise<T | undefined> {
-    try {
-      return await requestJson<T>(this.config, path, { ...(signal ? { signal } : {}) })
-    } catch (error) {
-      if (isRouteMissing(error)) return undefined
-      throw error
-    }
-  }
-
   async listThreads(signal?: AbortSignal): Promise<CopilotThread[]> {
-    const payload = await this.readOrEmpty<unknown>(this.endpoints.collection, signal)
+    const payload = await readOrEmpty<unknown>(this.config, this.endpoints.collection, signal)
     const rows = Array.isArray(payload)
       ? payload
       : isRecord(payload) && Array.isArray(payload.results)
