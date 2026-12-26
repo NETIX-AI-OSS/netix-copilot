@@ -58,8 +58,6 @@ class CopilotEngine {
         this.getSnapshot = () => this.snapshot;
         this.options = options;
         this.now = options.now ?? (() => Date.now());
-        this.schedule = options.setTimeoutImpl ?? ((handler, ms) => setTimeout(handler, ms));
-        this.unschedule = options.clearTimeoutImpl ?? ((handle) => clearTimeout(handle));
         const onlineSource = options.onlineSource ?? browserOnlineSource();
         this.snapshot = {
             turns: [],
@@ -79,7 +77,7 @@ class CopilotEngine {
     retain() {
         this.refCount += 1;
         if (this.teardownHandle !== undefined) {
-            this.unschedule(this.teardownHandle);
+            clearTimeout(this.teardownHandle);
             this.teardownHandle = undefined;
         }
     }
@@ -88,7 +86,7 @@ class CopilotEngine {
         if (this.refCount > 0 || this.teardownHandle !== undefined)
             return;
         const grace = this.options.teardownGraceMs ?? DEFAULT_TEARDOWN_GRACE_MS;
-        this.teardownHandle = this.schedule(() => {
+        this.teardownHandle = setTimeout(() => {
             this.teardownHandle = undefined;
             if (this.refCount === 0) {
                 this.stopTrackingActiveRun();
@@ -363,7 +361,7 @@ class CopilotEngine {
             return;
         this.disposed = true;
         if (this.teardownHandle !== undefined) {
-            this.unschedule(this.teardownHandle);
+            clearTimeout(this.teardownHandle);
             this.teardownHandle = undefined;
         }
         this.stopTrackingActiveRun();
@@ -454,7 +452,7 @@ class CopilotEngine {
     }
     delay(ms) {
         return new Promise((resolve) => {
-            this.schedule(() => resolve(), ms);
+            setTimeout(() => resolve(), ms);
         });
     }
     pushEnveloped(enveloped) {
@@ -531,7 +529,7 @@ class CopilotEngine {
         const threshold = this.options.slowRunThresholdMs ?? DEFAULT_SLOW_RUN_THRESHOLD_MS;
         if (threshold <= 0)
             return;
-        this.activeSlowHandle = this.schedule(() => {
+        this.activeSlowHandle = setTimeout(() => {
             this.activeSlowHandle = undefined;
             const run = this.activeRun;
             const threadId = this.snapshot.threadId;
@@ -556,7 +554,7 @@ class CopilotEngine {
     clearSlowTimer() {
         if (this.activeSlowHandle === undefined)
             return;
-        this.unschedule(this.activeSlowHandle);
+        clearTimeout(this.activeSlowHandle);
         this.activeSlowHandle = undefined;
     }
     stopTrackingActiveRun() {

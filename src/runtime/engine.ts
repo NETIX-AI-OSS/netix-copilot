@@ -83,8 +83,6 @@ export interface CopilotEngineOptions {
   onlineSource?: OnlineSource
   logger?: CopilotLogger
   now?: () => number
-  setTimeoutImpl?: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>
-  clearTimeoutImpl?: (handle: ReturnType<typeof setTimeout>) => void
   conversationSurface?: 'web' | 'mobile' | 'embed' | 'api'
   slowRunThresholdMs?: number
   onLifecycleEvent?: (event: CopilotLifecycleEvent) => void
@@ -116,8 +114,6 @@ export class CopilotEngine {
   private readonly options: CopilotEngineOptions
   private readonly listeners = new Set<() => void>()
   private readonly now: () => number
-  private readonly schedule: (handler: () => void, ms: number) => ReturnType<typeof setTimeout>
-  private readonly unschedule: (handle: ReturnType<typeof setTimeout>) => void
 
   private snapshot: CopilotEngineState
   private controller: AbortController | undefined
@@ -138,8 +134,6 @@ export class CopilotEngine {
   constructor(options: CopilotEngineOptions) {
     this.options = options
     this.now = options.now ?? (() => Date.now())
-    this.schedule = options.setTimeoutImpl ?? ((handler, ms) => setTimeout(handler, ms))
-    this.unschedule = options.clearTimeoutImpl ?? ((handle) => clearTimeout(handle))
     const onlineSource = options.onlineSource ?? browserOnlineSource()
     this.snapshot = {
       turns: [],
@@ -169,7 +163,7 @@ export class CopilotEngine {
   retain(): void {
     this.refCount += 1
     if (this.teardownHandle !== undefined) {
-      this.unschedule(this.teardownHandle)
+      clearTimeout(this.teardownHandle)
       this.teardownHandle = undefined
     }
   }
@@ -178,7 +172,7 @@ export class CopilotEngine {
     this.refCount = Math.max(0, this.refCount - 1)
     if (this.refCount > 0 || this.teardownHandle !== undefined) return
     const grace = this.options.teardownGraceMs ?? DEFAULT_TEARDOWN_GRACE_MS
-    this.teardownHandle = this.schedule(() => {
+    this.teardownHandle = setTimeout(() => {
       this.teardownHandle = undefined
       if (this.refCount === 0) {
         this.stopTrackingActiveRun()
@@ -450,7 +444,7 @@ export class CopilotEngine {
     if (this.disposed) return
     this.disposed = true
     if (this.teardownHandle !== undefined) {
-      this.unschedule(this.teardownHandle)
+      clearTimeout(this.teardownHandle)
       this.teardownHandle = undefined
     }
     this.stopTrackingActiveRun()
@@ -556,7 +550,7 @@ export class CopilotEngine {
 
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => {
-      this.schedule(() => resolve(), ms)
+      setTimeout(() => resolve(), ms)
     })
   }
 
@@ -637,7 +631,7 @@ export class CopilotEngine {
     this.clearSlowTimer()
     const threshold = this.options.slowRunThresholdMs ?? DEFAULT_SLOW_RUN_THRESHOLD_MS
     if (threshold <= 0) return
-    this.activeSlowHandle = this.schedule(() => {
+    this.activeSlowHandle = setTimeout(() => {
       this.activeSlowHandle = undefined
       const run = this.activeRun
       const threadId = this.snapshot.threadId
@@ -664,7 +658,7 @@ export class CopilotEngine {
 
   private clearSlowTimer(): void {
     if (this.activeSlowHandle === undefined) return
-    this.unschedule(this.activeSlowHandle)
+    clearTimeout(this.activeSlowHandle)
     this.activeSlowHandle = undefined
   }
 

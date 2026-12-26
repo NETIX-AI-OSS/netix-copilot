@@ -215,16 +215,6 @@ function decodeAgentFinished(payload) {
     const durationMs = asNumber(pick(payload, ['duration_ms', 'durationMs']));
     if (durationMs !== undefined)
         event.durationMs = durationMs;
-    const tools = pick(payload, ['tools_used', 'toolsUsed', 'tools']);
-    if (Array.isArray(tools)) {
-        event.toolsUsed = tools.map(asString).filter((name) => name !== undefined);
-    }
-    const responseChars = asNumber(pick(payload, ['response_chars', 'responseChars']));
-    if (responseChars !== undefined)
-        event.responseChars = responseChars;
-    const chartAvailable = pick(payload, ['chart_available', 'chartAvailable']);
-    if (typeof chartAvailable === 'boolean')
-        event.chartAvailable = chartAvailable;
     const finishedAt = asNumber(pick(payload, ['finished_at', 'finishedAt']));
     if (finishedAt !== undefined)
         event.finishedAt = finishedAt;

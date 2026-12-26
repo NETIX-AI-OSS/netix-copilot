@@ -29,7 +29,7 @@ describe('SseParser', () => {
     expect(parser.push('x')).toEqual([{ event: 'message', data: 'a\nb' }])
   })
 
-  it('tracks lastEventId, handles id-only frames, seeding, NUL rejection and retry hints', () => {
+  it('tracks lastEventId, handles id-only frames, seeding, NUL rejection and ignored retry fields', () => {
     const parser = new SseParser()
     parser.push('id: bad\u0000id\nevent: a\ndata: {}\n\n')
     expect(parser.getLastEventId()).toBeUndefined()
@@ -38,7 +38,7 @@ describe('SseParser', () => {
     expect(parser.getLastEventId()).toBe('12')
 
     const next = parser.push('retry: 2500\nevent: b\ndata: {}\n\n')
-    expect(next[0]).toEqual({ event: 'b', data: '{}', id: '12', retryMs: 2500 })
+    expect(next[0]).toEqual({ event: 'b', data: '{}', id: '12' })
 
     const seeded = new SseParser()
     seeded.setLastEventId('99')

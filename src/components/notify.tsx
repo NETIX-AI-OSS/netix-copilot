@@ -51,16 +51,10 @@ export const notificationStore = {
   },
 }
 
-let fallbackNotify: (notification: CopilotNotification) => void = notificationStore.show
-
-export function setFallbackNotify(notify: (notification: CopilotNotification) => void): void {
-  fallbackNotify = notify
-}
-
 export function useNotify(): (notification: CopilotNotification) => void {
   const { notify } = useCopilotAdapters()
   return useCallback(
-    (notification: CopilotNotification) => (notify ?? fallbackNotify)(notification),
+    (notification: CopilotNotification) => (notify ?? notificationStore.show)(notification),
     [notify],
   )
 }

@@ -8,5 +8,4 @@ export declare const notificationStore: {
     show(notification: CopilotNotification): void;
     dismiss(): void;
 };
-export declare function setFallbackNotify(notify: (notification: CopilotNotification) => void): void;
 export declare function useNotify(): (notification: CopilotNotification) => void;

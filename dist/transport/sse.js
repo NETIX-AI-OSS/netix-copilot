@@ -94,12 +94,6 @@ class SseParser {
                     this.sawFrameId = true;
                 }
                 break;
-            case 'retry': {
-                const parsed = Number(value);
-                if (Number.isInteger(parsed) && parsed >= 0)
-                    this.retryMs = parsed;
-                break;
-            }
             default:
                 break;
         }
@@ -124,8 +118,6 @@ class SseParser {
         else if (this.lastId !== undefined) {
             frame.id = this.lastId;
         }
-        if (this.retryMs !== undefined)
-            frame.retryMs = this.retryMs;
         this.resetFrame();
         return frame;
     }

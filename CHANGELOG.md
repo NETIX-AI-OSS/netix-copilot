@@ -11,6 +11,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   create and the `?after=` query that only ran with it. A host with its own poll route sets
   `sseEndpoints.pollTurn`; that route may still answer with an event page.
 - `AgenticTransport` no longer accepts `conversationSurface`, which it never read.
+- Removed because nothing read them:
+  - `toolsUsed`, `responseChars` and `chartAvailable` on `AgentFinishedEvent`. The wire may keep
+    sending them; the decoder ignores them.
+  - `SseFrame.retryMs`. A `retry:` line is ignored like any unknown field.
+  - `setTimeoutImpl` and `clearTimeoutImpl` on `CopilotEngineOptions`.
+  - The `CopilotMessage` type.
+  - `setFallbackNotify`. Supply `adapters.notify` instead.
+  - The strings `copilot.composer.hint`, `copilot.trace.expand` and `copilot.trace.collapse`.
 
 ### Fixed
 

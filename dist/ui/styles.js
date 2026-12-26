@@ -778,7 +778,6 @@ const SHELL_CSS = `
 }
 @media (max-width: 390px) {
   .nxcp-header,
-  .nxcp-foot,
   .nxcp-banner { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
