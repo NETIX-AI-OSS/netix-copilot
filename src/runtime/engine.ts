@@ -482,9 +482,9 @@ export class CopilotEngine {
               this.pushEnveloped(enveloped)
             }
           },
-          ...(cursor === undefined ? {} : { lastEventId: cursor }),
-          ...(streamUrl === undefined ? {} : { streamUrl }),
-          ...(restoredState === undefined ? {} : { restoredState }),
+          lastEventId: cursor,
+          streamUrl,
+          restoredState,
           onTransportChange: (name) => {
             if (threadToken === this.threadSeq && this.snapshot.transport !== name) {
               this.update({ transport: name })
