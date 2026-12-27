@@ -1,12 +1,7 @@
 # netix-copilot
 
-Version 0.5.0 is a redesign toward current coding-agent UIs, a quieter dock, an inline reasoning
-trace, a composer with tier and usage popovers, and adds an in-package **`expanded`** mode, so a
-host gets a large view with the history rail without a page or route of its own. The engine,
-transport and wire contract are unchanged from 0.4; see the CHANGELOG for the host-facing
-behaviour changes. Version 0.4.0 introduced the assistant design: the `min` · `dock` mode machine,
-a grouped history rail, artifact cards and a **reasoning trace** that shows the run plan, the
-specialist sub-agents and their tool calls as they happen.
+One persistent, streaming copilot dock for the NETIX front ends, replacing the per-app chat
+drawers that were copy-pasted across viz-ui, cafm-v2-ui and their siblings.
 
 ```tsx
 <CopilotProvider config={{ ...config, conversationSurface: 'embed' }} adapters={adapters}>
@@ -17,9 +12,6 @@ specialist sub-agents and their tool calls as they happen.
   />
 </CopilotProvider>
 ```
-
-One persistent, streaming copilot dock for the NETIX front ends, replacing the per-app chat
-drawers that were copy-pasted across viz-ui, cafm-v2-ui and their siblings.
 
 The package owns the hard parts, the wire protocol, the SSE reader, run state, resume and the
 chat surface, and takes everything application-specific through injected adapters. It depends on
@@ -201,7 +193,7 @@ opened the thread rather than the page currently visible.
 
 There are two wire protocols behind one event vocabulary, and the difference is not academic.
 
-| Transport | Routes                                                                                                           | Status on 2026-08-22                                                                                             |
+| Transport | Routes                                                                                                           | Status                                                                                                           |
 | --------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `agentic` | `POST /api/agentic-ml-request/`, `GET /api/agentic-ml-request/{id}/`, `POST /api/agentic-ml-request/{id}/reply/` | **Live.** What every older chat drawer calls, and the fallback for a deployment without the copilot routes.      |
 | `sse`     | `POST /api/copilot-turn/` then `GET /api/copilot/turn/{id}/events`                                               | **Live.** The create landed with ml-engine's copilot admin API, so streaming is the path `auto` now resolves to. |
@@ -224,7 +216,7 @@ the copilot routes yet. Anything that is not a missing route still raises.
 ### The routes, as ml-engine actually registers them
 
 Verified against `service/urls.py`, `service/views.py`, `service/serializers.py` and
-`service/copilot/sse.py` on 2026-08-22. Two spellings coexist and neither is a typo: the DRF router
+`service/copilot/sse.py`. Two spellings coexist and neither is a typo: the DRF router
 registers `copilot-turn`, while the SSE endpoint is served by the ASGI path router ahead of Django
 at `copilot/turn`, without a trailing slash.
 
@@ -402,29 +394,16 @@ identically in viz-ui (SWR) and cafm-v2-ui (react-query).
   gateway's ext_authz filter reads only that header, with no cookie fallback. The SDK uses
   `fetch()` with a hand-written `ReadableStream` SSE parser.
 
-## Stacking, and the z-index that is not 100
-
-Measured in the host apps rather than assumed:
-
-- The toaster actually mounted in viz-ui, cafm-v2-ui and prism-ui is **sonner**, which hard-codes
-  `z-index: 999999999` on `[data-sonner-toaster]`. Neither app overrides it.
-- The familiar `z-[100]` belongs to the Radix `ToastViewport` in viz-ui's
-  `components/ui/toast.tsx`, which is only referenced by `ui/toaster.tsx`, a component no app
-  mounts. It is not the ceiling it looks like.
-- viz-ui's own dashboard chrome is the real competition: `spatial-widget.tsx` paints at
-  `z-[40000]` and `z-[30000]`. cafm-v2-ui tops out at `z-[100]`.
-
-So the dock occupies a **60000 band**, clear of viz-ui's 40000, far below sonner so a toast stays
-readable over an open dock:
+## Stacking
 
 ```
 dock 60000 · launcher 60010 · popover 60020 · overlay 60030
 ```
 
-Exported as `COPILOT_Z_INDEX`, with the measured competition in `COPILOT_Z_INDEX_NOTES`. The
-internal ordering mirrors the AI concierge prototype in `frontend/customer-v2/mock`, rebased out
-of its self-contained 50-160 range. The dock also portals into `document.body`, because a
-transformed ancestor in the host layout creates a stacking context that no z-index escapes.
+Exported as `COPILOT_Z_INDEX`, with the host values it was measured against in
+`COPILOT_Z_INDEX_NOTES`. The dock also portals into `document.body`, because a transformed ancestor
+in the host layout creates a stacking context that no z-index escapes. The reasons for this band are
+in [`src/ui/z-index.ts`](src/ui/z-index.ts).
 
 ## Development
 
@@ -445,10 +424,10 @@ The build output is committed, so a release is: build, commit, tag, push.
 pnpm install --config.minimumReleaseAge=1440
 pnpm lint && pnpm format:check && pnpm test && pnpm build
 git add -A dist
-git commit -m "release: v0.4.0"
-git tag v0.4.0          # lightweight. NEVER -a, NEVER -s
+git commit -m "release: vX.Y.Z"
+git tag vX.Y.Z          # lightweight. NEVER -a, NEVER -s
 git push origin main
-git push origin v0.4.0
+git push origin vX.Y.Z
 ```
 
 ### Tags must be lightweight
@@ -465,7 +444,7 @@ v1.4.0 are lightweight because of it.
 Check before pushing, the answer must be `commit`, not `tag`:
 
 ```bash
-git cat-file -t v0.4.0
+git cat-file -t vX.Y.Z
 ```
 
 Because pnpm pins a resolved SHA, a tag must also be treated as immutable. Moving one strands
