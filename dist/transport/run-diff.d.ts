@@ -15,7 +15,6 @@ export interface RunCursor {
 }
 export declare function encodeCursor(cursor: RunCursor): string;
 export declare function decodeCursor(raw: string | undefined): RunCursor;
-export declare function cursorFromRunState(state: RunState): RunCursor;
 export declare function restoredRunCursor(state: RunState, lastEventId: string | undefined): RunCursor;
 export declare function isTerminalStatus(status: number | undefined): boolean;
 export declare function diffRunSnapshot(snapshot: RunSnapshot, cursor: RunCursor, turnId: string): EnvelopedEvent[];

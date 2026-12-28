@@ -84,7 +84,7 @@ function markLede(container: HTMLElement): void {
 }
 
 // Idempotent: a second pass over an enhanced answer changes nothing.
-export function enhanceAnswer(container: HTMLElement): void {
+function enhanceAnswer(container: HTMLElement): void {
   if (container.querySelector('.nxcp-caret') === null) {
     for (const list of container.querySelectorAll('ul, ol')) enhanceList(list)
     for (const table of container.querySelectorAll('table')) wrapTable(table)

@@ -18,7 +18,6 @@ import type {
 } from './types'
 import { fillTemplate, newIdempotencyKey, sleep } from './types'
 
-export type { RunCursor, RunSnapshot } from './run-diff'
 export { decodeCursor, encodeCursor } from './run-diff'
 export { AGENTIC_STATUS } from './transcript'
 

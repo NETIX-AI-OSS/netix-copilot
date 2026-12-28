@@ -1,6 +1,5 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enhanceAnswer = enhanceAnswer;
 exports.AnswerBlocks = AnswerBlocks;
 const jsx_runtime_1 = require("react/jsx-runtime");
 const react_1 = require("react");
