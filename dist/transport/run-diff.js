@@ -4,7 +4,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.encodeCursor = encodeCursor;
 exports.decodeCursor = decodeCursor;
-exports.cursorFromRunState = cursorFromRunState;
 exports.restoredRunCursor = restoredRunCursor;
 exports.isTerminalStatus = isTerminalStatus;
 exports.diffRunSnapshot = diffRunSnapshot;

@@ -77,7 +77,7 @@ export function decodeCursor(raw: string | undefined): RunCursor {
 // Seed snapshot polling from the transcript already on screen. Tool rows are deliberately
 // replayed and upserted by call id because a restored trace may not correspond one-to-one with
 // execution_log rows; text, plan and chart data can be skipped exactly.
-export function cursorFromRunState(state: RunState): RunCursor {
+function cursorFromRunState(state: RunState): RunCursor {
   return {
     textLength: state.text.length,
     logCount: 0,

@@ -1,7 +1,6 @@
 import type { CopilotThread, SendTurnInput } from '../types';
 import type { HttpConfig } from './http';
 import type { ConsumeRunOptions, CopilotTranscriptTurn, CopilotTransport, CreatedTurn, TransportName } from './types';
-export type { RunCursor, RunSnapshot } from './run-diff';
 export { decodeCursor, encodeCursor } from './run-diff';
 export { AGENTIC_STATUS } from './transcript';
 export interface AgenticEndpoints {

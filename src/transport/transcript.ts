@@ -81,13 +81,13 @@ export function summarizeArguments(value: unknown): string | undefined {
   return summary.length > 160 ? `${summary.slice(0, 157)}…` : summary
 }
 
-export function readStepId(entry: Record<string, unknown>, index: number): string {
+function readStepId(entry: Record<string, unknown>, index: number): string {
   const callId = entry.call_id ?? entry.callId
   if (typeof callId === 'string' && callId !== '') return callId
   return `step-${index}`
 }
 
-export function readStepTitle(entry: Record<string, unknown>, index: number): string {
+function readStepTitle(entry: Record<string, unknown>, index: number): string {
   if (typeof entry.tool === 'string' && entry.tool !== '') return entry.tool
   if (typeof entry.detail === 'string' && entry.detail !== '') return entry.detail
   return `Step ${index + 1}`
@@ -189,7 +189,7 @@ function outputStatus(entry: Record<string, unknown>): PlanStep['status'] {
   return approval ?? 'error'
 }
 
-export function logStep(entry: Record<string, unknown>, index: number): PlanStep {
+function logStep(entry: Record<string, unknown>, index: number): PlanStep {
   const summary = summarizeArguments(entry.arguments)
   return withKind(
     {
@@ -356,7 +356,7 @@ export function mapUsage(usage: Record<string, unknown> | null | undefined): Cop
   return mapped
 }
 
-export function runStatusFrom(status: number | undefined): RunState['status'] {
+function runStatusFrom(status: number | undefined): RunState['status'] {
   if (status === AGENTIC_STATUS.ERRORED) return 'error'
   if (status === AGENTIC_STATUS.CANCELLED) return 'cancelled'
   if (status === AGENTIC_STATUS.PROCESSING) return 'streaming'
@@ -364,12 +364,12 @@ export function runStatusFrom(status: number | undefined): RunState['status'] {
   return 'done'
 }
 
-export function emptyRun(): RunState {
+function emptyRun(): RunState {
   return { status: 'done', hasPlan: false, steps: [], text: '', charts: [], offline: false }
 }
 
 // `messages` is the raw chat array the run was built from, stored as JSON or as JSON text.
-export function parseMessages(value: unknown): Array<{ role: string; content: string }> {
+function parseMessages(value: unknown): Array<{ role: string; content: string }> {
   const parsed =
     typeof value === 'string'
       ? (() => {
@@ -400,14 +400,14 @@ function chartsFrom(row: CopilotRunRow, idPrefix: string): CopilotChart[] {
   return [{ id: `${idPrefix}-chart-1`, option: row.chart_config as JsonObject }]
 }
 
-export function timestampOf(row: CopilotRunRow): number {
+function timestampOf(row: CopilotRunRow): number {
   const raw = row.created_on ?? row.updated_on
   const parsed = raw === undefined ? Number.NaN : Date.parse(raw)
   return Number.isFinite(parsed) ? parsed : Date.now()
 }
 
 // Everything the row says about its own answer, applied over whatever text is already there.
-export function runFromRow(row: CopilotRunRow, idPrefix: string, base: RunState): RunState {
+function runFromRow(row: CopilotRunRow, idPrefix: string, base: RunState): RunState {
   const usage = mapUsage(row.usage)
   const error = row.error?.trim()
   const text = base.text === '' ? (row.response_text?.trim() ?? '') : base.text

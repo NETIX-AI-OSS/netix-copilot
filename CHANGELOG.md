@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0], 2026-12-29
+
 ### Breaking
 
 - **`pollUrl` is gone** from `CreatedTurn` and `ConsumeRunOptions`, with the `poll_url` read on
@@ -18,6 +20,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The `CopilotMessage` type.
   - `setFallbackNotify`. Supply `adapters.notify` instead.
   - The strings `copilot.composer.hint`, `copilot.trace.expand` and `copilot.trace.collapse`.
+- Pruned internal plumbing exports from the package barrel (`src/index.ts`) that are not part of
+  the public host contract: `resolveCopilotPrompt`, `groundingCounts`, `parseBlocks`,
+  `notificationStore`, `hasResultContent`, `toCsv`, `stepGlyph`, `AgentDomain`, `agentDomain`,
+  `agentLabel`, `NowFn`, `useNow`, `useSettled`, `browserOnlineSource`, `applyEnveloped`,
+  `applyEvent`, `initialRunState`, `TraceNode`, `agentKey`, `agentSteps`, `buildTraceTree`,
+  `countSteps`, `isAgentStep`, `stepElapsedMs`, `AGENTIC_STATUS`, `SseParser`, `decodeCursor`,
+  `decodeFrame`, `decodePolledEvent`, `diffRunSnapshot`, `encodeCursor`, `formatResultCell`,
+  `isTerminalEvent`, `isTerminalStatus`, `logSteps`, `newIdempotencyKey`, `normalizeResultData`,
+  `readPlanOutput`, `readSseStream`, `rebuildRun`, `transcriptFromRequest`, `turnFromRow`,
+  `CopilotRunRow`, `CopilotTranscriptTurn`, `RebuiltRun`, `RunSnapshot`, and `SseFrame`.
 
 ### Changed
 
