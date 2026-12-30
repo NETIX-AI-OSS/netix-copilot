@@ -8,7 +8,7 @@ if (typeof globalThis.ReadableStream === 'undefined') {
   ;(globalThis as unknown as { ReadableStream: unknown }).ReadableStream = NodeReadableStream
 }
 
-if (typeof window.localStorage === 'undefined') {
+if (typeof window !== 'undefined' && typeof window.localStorage === 'undefined') {
   const values = new Map<string, string>()
   Object.defineProperty(window, 'localStorage', {
     configurable: true,
@@ -26,5 +26,7 @@ if (typeof window.localStorage === 'undefined') {
 }
 
 afterEach(() => {
-  cleanup()
+  if (typeof document !== 'undefined') {
+    cleanup()
+  }
 })
