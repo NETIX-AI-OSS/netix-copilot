@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `ws` moves to 8.23.4 in the lockfile, which clears the open security alerts. It is a development
+  dependency only, so the published package does not change.
+
 ## [0.6.0], 2026-12-29
 
 ### Breaking
